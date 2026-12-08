@@ -1,0 +1,463 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\Models\CategoryModel;
+use App\Models\ResourceModel;
+use App\Services\ActivityLogger;
+use App\Services\AuthService;
+use App\Services\CacheService;
+use App\Services\MetadataExtractor;
+use App\Services\SettingsService;
+use App\Services\StorageService;
+use Throwable;
+
+final class AdminResourceController
+{
+    public function index(Request $request): void
+    {
+        $filters = [
+            'q' => trim((string)$request->query('q', '')),
+            'board' => (string)$request->query('board', ''),
+            'status' => (string)$request->query('status', ''),
+            'trashed' => $request->query('trashed') === '1',
+            'page' => max(1, (int)$request->query('page', 1)),
+            'per_page' => 20,
+            'sort' => 'recent',
+        ];
+        $results = ResourceModel::search($filters, false);
+
+        Response::html(View::render('admin/resources', [
+            'pageTitle' => 'Documents — LightYearTech Library',
+            'adminUser' => AuthService::user(),
+            'results' => $results,
+            'filters' => $filters,
+            'boards' => CategoryModel::boards(false),
+            'flashSuccess' => Session::flash('success'),
+            'flashError' => Session::flash('error'),
+        ], 'layouts/admin'));
+    }
+
+    public function uploadForm(Request $request): void
+    {
+        $mode = $request->path() === '/admin/bulk-upload' ? 'bulk' : 'single';
+        Response::html(View::render('admin/upload', [
+            'pageTitle' => ($mode === 'bulk' ? 'Bulk upload' : 'Upload') . ' — LightYearTech Library',
+            'adminUser' => AuthService::user(),
+            'mode' => $mode,
+            'boards' => CategoryModel::boards(true),
+            'levels' => CategoryModel::levels(null, true),
+            'subjects' => CategoryModel::subjects(true),
+            'resourceTypes' => CategoryModel::resourceTypes(true),
+            'existingResources' => ResourceModel::search(['per_page' => 60, 'sort' => 'recent'], false)['items'],
+            'maxUploadMb' => (int)SettingsService::get('max_upload_mb', '50'),
+            'allowedExtensions' => SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4'),
+            'flashSuccess' => Session::flash('success'),
+            'flashError' => Session::flash('error'),
+        ], 'layouts/admin'));
+    }
+
+    public function store(Request $request): void
+    {
+        $isBulk = $request->post('upload_mode') === 'bulk';
+        $files = $request->files('resource_files');
+        if (!$files) {
+            $single = $request->file('resource_file');
+            if ($single && ($single['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $files = [$single];
+            }
+        }
+
+        if (!$files) {
+            $this->uploadFail($request, 'Please select at least one educational file to upload.', $isBulk);
+        }
+
+        $boardId = (int)$request->post('board_id', 0);
+        $levelId = (int)$request->post('level_id', 0);
+        $subjectId = (int)$request->post('subject_id', 0);
+        $typeId = (int)$request->post('resource_type_id', 0);
+
+        if ($boardId <= 0 || $levelId <= 0 || $subjectId <= 0 || $typeId <= 0) {
+            $this->uploadFail($request, 'Board, educational level, subject, and resource type are required.', $isBulk);
+        }
+
+        $status = (string)$request->post('status', 'draft');
+        if (!in_array($status, ['draft', 'published', 'unpublished'], true)) {
+            $status = 'draft';
+        }
+        $rightsConfirmed = $request->post('rights_confirmed') === '1';
+        if ($status === 'published' && !$rightsConfirmed) {
+            $this->uploadFail($request, 'You must confirm distribution rights before publishing materials.', $isBulk);
+        }
+
+        $maxMb = (int)SettingsService::get('max_upload_mb', '50');
+        $allowedExt = array_filter(array_map('trim', explode(',', strtolower(SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4')))));
+        $storage = new StorageService();
+
+        $thumbnailFilename = null;
+        $thumbFile = $request->file('thumbnail');
+        if ($thumbFile && ($thumbFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            try {
+                $thumbnailFilename = $storage->storeThumbnailUpload($thumbFile);
+            } catch (Throwable $e) {
+                $this->uploadFail($request, 'Thumbnail error: ' . $e->getMessage(), $isBulk);
+            }
+        }
+
+        $types = CategoryModel::resourceTypes(false);
+        $typeSlugMap = [];
+        foreach ($types as $t) {
+            $typeSlugMap[$t['slug']] = (int)$t['id'];
+        }
+
+        $createdCount = 0;
+        $errors = [];
+        $linkedId = (int)$request->post('related_resource_id', 0);
+        $relationType = (string)$request->post('relation_type', 'companion');
+        $allowDuplicate = $request->post('allow_duplicate') === '1';
+
+        $perFileTitles = $request->post('item_titles', []);
+        $perFileYears = $request->post('item_years', []);
+        $perFilePapers = $request->post('item_papers', []);
+        $perFileSyllabi = $request->post('item_syllabi', []);
+
+        foreach ($files as $idx => $file) {
+            try {
+                $tmpPath = (string)($file['tmp_name'] ?? '');
+                if ($tmpPath !== '' && is_file($tmpPath) && !$allowDuplicate) {
+                    $sha = hash_file('sha256', $tmpPath);
+                    if ($sha && ($dup = ResourceModel::findByChecksum($sha))) {
+                        $errors[] = "{$file['name']}: Duplicate file already exists ({$dup['title']}).";
+                        continue;
+                    }
+                }
+
+                $stored = $storage->storeResourceUpload($file, $maxMb, $allowedExt);
+                $detected = MetadataExtractor::parseFilename($stored['original_filename']);
+
+                $title = count($files) === 1
+                    ? trim((string)$request->post('title', ''))
+                    : trim((string)($perFileTitles[$idx] ?? ''));
+                if ($title === '') {
+                    $title = $detected['title'];
+                }
+
+                $resolvedTypeId = $typeId;
+                if ($isBulk && !empty($detected['type_slug']) && isset($typeSlugMap[$detected['type_slug']])) {
+                    $resolvedTypeId = $typeSlugMap[$detected['type_slug']];
+                }
+
+                $keywordsRaw = (string)$request->post('keywords', '');
+                $keywords = array_filter(array_map('trim', explode(',', $keywordsRaw)));
+
+                $resourceId = ResourceModel::createWithFile([
+                    'title' => $title,
+                    'description' => trim((string)$request->post('description', '')),
+                    'board_id' => $boardId,
+                    'level_id' => $levelId,
+                    'subject_id' => $subjectId,
+                    'resource_type_id' => $resolvedTypeId,
+                    'syllabus_code' => trim((string)($perFileSyllabi[$idx] ?? $request->post('syllabus_code', '') ?: ($detected['syllabus_code'] ?? ''))),
+                    'exam_year' => ($perFileYears[$idx] ?? $request->post('exam_year', '')) ?: $detected['exam_year'],
+                    'exam_session' => trim((string)($request->post('exam_session', '') ?: ($detected['exam_session'] ?? ''))),
+                    'paper_number' => trim((string)($perFilePapers[$idx] ?? $request->post('paper_number', '') ?: ($detected['paper_number'] ?? ''))),
+                    'paper_variant' => trim((string)($request->post('paper_variant', '') ?: ($detected['paper_variant'] ?? ''))),
+                    'language' => trim((string)$request->post('language', 'English')) ?: 'English',
+                    'author_publisher' => trim((string)$request->post('author_publisher', '')),
+                    'copyright_info' => trim((string)$request->post('copyright_info', '')),
+                    'license_type' => trim((string)$request->post('license_type', 'Authorized Educational Use')) ?: 'Authorized Educational Use',
+                    'rights_confirmed' => $rightsConfirmed ? 1 : 0,
+                    'thumbnail_path' => $thumbnailFilename,
+                    'status' => $status,
+                    'uploaded_by' => AuthService::id(),
+                ], $stored, $keywords);
+
+                if ($linkedId > 0) {
+                    ResourceModel::linkRelated($resourceId, $linkedId, $relationType);
+                }
+
+                ActivityLogger::log(AuthService::id(), 'resource_uploaded', 'resource', $resourceId, "Uploaded resource: {$title}", ['filename' => $stored['original_filename']], $request->ip(), $request->userAgent());
+                $createdCount++;
+            } catch (Throwable $e) {
+                $errors[] = ($file['name'] ?? 'File') . ': ' . $e->getMessage();
+            }
+        }
+
+        CacheService::flush();
+
+        if ($createdCount > 0 && !$errors) {
+            Session::flash('success', $createdCount === 1 ? 'Resource uploaded successfully.' : "{$createdCount} resources uploaded successfully.");
+            if ($request->isAjax()) {
+                Response::json(['ok' => true, 'created' => $createdCount, 'redirect' => url('/admin/resources')]);
+            }
+            Response::redirect(url('/admin/resources'));
+        }
+
+        $msg = ($createdCount > 0 ? "{$createdCount} uploaded. " : '') . implode(' ', $errors);
+        if ($request->isAjax()) {
+            Response::json(['ok' => $createdCount > 0, 'created' => $createdCount, 'error' => $msg], $createdCount > 0 ? 207 : 422);
+        }
+        $this->uploadFail($request, $msg ?: 'Upload failed.', $isBulk);
+    }
+
+    public function parseFilenameApi(Request $request): void
+    {
+        $filename = trim((string)$request->query('filename', ''));
+        $parsed = MetadataExtractor::parseFilename($filename);
+        Response::json(['parsed' => $parsed]);
+    }
+
+    public function editForm(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if (!$resource) {
+            Response::html(View::render('errors/404', ['pageTitle' => 'Resource Not Found'], 'layouts/admin'), 404);
+        }
+
+        Response::html(View::render('admin/resource_edit', [
+            'pageTitle' => 'Edit document — LightYearTech Library',
+            'adminUser' => AuthService::user(),
+            'resource' => $resource,
+            'keywords' => implode(', ', ResourceModel::keywordsFor($id)),
+            'linkedResources' => ResourceModel::linkedResources($id),
+            'allResources' => ResourceModel::search(['per_page' => 80, 'sort' => 'title'], false)['items'],
+            'boards' => CategoryModel::boards(false),
+            'levels' => CategoryModel::levels(null, false),
+            'subjects' => CategoryModel::subjects(false),
+            'resourceTypes' => CategoryModel::resourceTypes(false),
+            'flashSuccess' => Session::flash('success'),
+            'flashError' => Session::flash('error'),
+        ], 'layouts/admin'));
+    }
+
+    public function update(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if (!$resource) {
+            Response::redirect(url('/admin/resources'));
+        }
+
+        $status = (string)$request->post('status', 'draft');
+        $rightsConfirmed = $request->post('rights_confirmed') === '1';
+        if ($status === 'published' && !$rightsConfirmed) {
+            Session::flash('error', 'Distribution rights must be confirmed before publishing.');
+            Response::redirect(url('/admin/resources/' . $id . '/edit'));
+        }
+
+        $storage = new StorageService();
+        $newFileMeta = null;
+        $replacementFile = $request->file('replacement_file');
+        if ($replacementFile && ($replacementFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            try {
+                $maxMb = (int)SettingsService::get('max_upload_mb', '50');
+                $allowedExt = array_filter(array_map('trim', explode(',', strtolower(SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4')))));
+                $newFileMeta = $storage->storeResourceUpload($replacementFile, $maxMb, $allowedExt);
+            } catch (Throwable $e) {
+                Session::flash('error', 'Replacement file error: ' . $e->getMessage());
+                Response::redirect(url('/admin/resources/' . $id . '/edit'));
+            }
+        }
+
+        $thumbnailPath = $resource['thumbnail_path'];
+        $staleAutoCover = $newFileMeta !== null && ResourceModel::hasAutoCover($thumbnailPath);
+        $thumbFile = $request->file('thumbnail');
+        if ($thumbFile && ($thumbFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            try {
+                $thumbnailPath = $storage->storeThumbnailUpload($thumbFile);
+            } catch (Throwable $e) {
+                Session::flash('error', 'Thumbnail error: ' . $e->getMessage());
+                Response::redirect(url('/admin/resources/' . $id . '/edit'));
+            }
+        }
+
+        $keywords = array_filter(array_map('trim', explode(',', (string)$request->post('keywords', ''))));
+
+        ResourceModel::update($id, [
+            'title' => trim((string)$request->post('title', $resource['title'])),
+            'description' => trim((string)$request->post('description', '')),
+            'board_id' => (int)$request->post('board_id', $resource['board_id']),
+            'level_id' => (int)$request->post('level_id', $resource['level_id']),
+            'subject_id' => (int)$request->post('subject_id', $resource['subject_id']),
+            'resource_type_id' => (int)$request->post('resource_type_id', $resource['resource_type_id']),
+            'syllabus_code' => trim((string)$request->post('syllabus_code', '')),
+            'exam_year' => $request->post('exam_year'),
+            'exam_session' => trim((string)$request->post('exam_session', '')),
+            'paper_number' => trim((string)$request->post('paper_number', '')),
+            'paper_variant' => trim((string)$request->post('paper_variant', '')),
+            'language' => trim((string)$request->post('language', 'English')) ?: 'English',
+            'author_publisher' => trim((string)$request->post('author_publisher', '')),
+            'copyright_info' => trim((string)$request->post('copyright_info', '')),
+            'license_type' => trim((string)$request->post('license_type', 'Authorized Educational Use')),
+            'rights_confirmed' => $rightsConfirmed ? 1 : 0,
+            'thumbnail_path' => $thumbnailPath,
+            'status' => $status,
+        ], $keywords, $newFileMeta);
+
+        if ($staleAutoCover && $thumbnailPath === $resource['thumbnail_path']) {
+            // The file changed, so the page-1 cover is out of date. Clearing it lets the resources page regenerate it.
+            ResourceModel::setThumbnail($id, null);
+            $storage->thumbnailsDriver()->delete((string)$resource['thumbnail_path']);
+        }
+
+        $linkedId = (int)$request->post('related_resource_id', 0);
+        if ($linkedId > 0) {
+            ResourceModel::linkRelated($id, $linkedId, (string)$request->post('relation_type', 'companion'));
+        }
+
+        CacheService::flush();
+        ActivityLogger::log(AuthService::id(), 'resource_updated', 'resource', $id, 'Updated resource metadata: ' . trim((string)$request->post('title', '')), [], $request->ip(), $request->userAgent());
+        Session::flash('success', 'Resource updated successfully.');
+        Response::redirect(url('/admin/resources/' . $id . '/edit'));
+    }
+
+    public function toggleStatus(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if (!$resource) {
+            Response::redirect(url('/admin/resources'));
+        }
+        $target = (string)$request->post('status', $resource['status'] === 'published' ? 'unpublished' : 'published');
+        if ($target === 'published' && empty($resource['rights_confirmed'])) {
+            Session::flash('error', 'Cannot publish without confirming distribution rights first. Edit the resource to confirm rights.');
+            Response::redirect(url('/admin/resources'));
+        }
+        ResourceModel::setStatus($id, $target);
+        CacheService::flush();
+        ActivityLogger::log(AuthService::id(), 'resource_status_changed', 'resource', $id, "Changed status of {$resource['title']} to {$target}", [], $request->ip(), $request->userAgent());
+        Session::flash('success', "Resource status updated to {$target}.");
+        Response::redirect(url('/admin/resources'));
+    }
+
+    public function delete(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if ($resource) {
+            ResourceModel::softDelete($id);
+            CacheService::flush();
+            ActivityLogger::log(AuthService::id(), 'resource_deleted', 'resource', $id, "Moved resource to trash: {$resource['title']}", [], $request->ip(), $request->userAgent());
+            Session::flash('success', 'Resource moved to trash.');
+        }
+        Response::redirect(url('/admin/resources'));
+    }
+
+    public function restore(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if ($resource) {
+            ResourceModel::restore($id);
+            CacheService::flush();
+            ActivityLogger::log(AuthService::id(), 'resource_restored', 'resource', $id, "Restored resource from trash: {$resource['title']}", [], $request->ip(), $request->userAgent());
+            Session::flash('success', 'Resource restored.');
+        }
+        Response::redirect(url('/admin/resources?trashed=1'));
+    }
+
+    public function unlinkRelated(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $relatedId = (int)($params['relatedId'] ?? 0);
+        ResourceModel::unlinkRelated($id, $relatedId);
+        CacheService::flush();
+        Session::flash('success', 'Companion link removed.');
+        Response::redirect(url('/admin/resources/' . $id . '/edit'));
+    }
+
+    public function purge(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if ($resource) {
+            $paths = ResourceModel::purge($id);
+            $storage = new StorageService();
+            foreach ($paths['files'] as $rel) {
+                $storage->resourcesDriver()->delete($rel);
+            }
+            if (!empty($paths['thumbnail'])) {
+                $storage->thumbnailsDriver()->delete($paths['thumbnail']);
+            }
+            CacheService::flush();
+            ActivityLogger::log(AuthService::id(), 'resource_purged', 'resource', $id, "Permanently deleted resource: {$resource['title']}", [], $request->ip(), $request->userAgent());
+            Session::flash('success', 'Resource permanently deleted.');
+        }
+        Response::redirect(url('/admin/resources?trashed=1'));
+    }
+
+    /**
+     * Streams the primary file of any resource (including drafts) to signed-in administrators.
+     * The resources page uses it to render page 1 of PDFs into cover images.
+     */
+    public function sourceFile(Request $request, array $params): void
+    {
+        $resource = ResourceModel::findById((int)($params['id'] ?? 0));
+        if (!$resource || empty($resource['storage_path'])) {
+            Response::text('Not found', 404);
+        }
+        $storage = new StorageService();
+        $driver = $storage->resourcesDriver();
+        $path = (string)$resource['storage_path'];
+        if (!$driver->exists($path)) {
+            Response::text('File missing from storage', 404);
+        }
+        $ext = strtolower((string)$resource['file_extension']);
+        $mime = (string)$resource['mime_type'] ?: $storage->canonicalMime($ext);
+        ResourceController::streamFile($request, $driver, $path, $mime, 'inline', 'source.' . preg_replace('/[^a-z0-9]/', '', $ext), 'private, no-store');
+    }
+
+    /**
+     * Saves a cover image rendered in the browser from page 1 of the resource's PDF.
+     * A cover the administrator uploaded by hand is never overwritten unless "replace" is sent.
+     */
+    public function saveCover(Request $request, array $params): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $resource = ResourceModel::findById($id);
+        if (!$resource) {
+            Response::json(['ok' => false, 'error' => 'Resource not found.'], 404);
+        }
+
+        $current = $resource['thumbnail_path'] ?? null;
+        $replace = $request->post('replace') === '1';
+        if (!empty($current) && !ResourceModel::hasAutoCover($current) && !$replace) {
+            Response::json(['ok' => true, 'skipped' => true, 'thumbnail' => $current]);
+        }
+
+        $file = $request->file('cover');
+        if (!$file) {
+            Response::json(['ok' => false, 'error' => 'No cover image received.'], 422);
+        }
+
+        $storage = new StorageService();
+        try {
+            $filename = $storage->storeThumbnailUpload($file, 2, ResourceModel::AUTO_COVER_PREFIX);
+        } catch (Throwable $e) {
+            Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+
+        ResourceModel::setThumbnail($id, $filename);
+        if (!empty($current)) {
+            $storage->thumbnailsDriver()->delete((string)$current);
+        }
+        CacheService::flush();
+
+        Response::json(['ok' => true, 'thumbnail' => $filename, 'url' => url('/thumbnail/' . $filename)]);
+    }
+
+    private function uploadFail(Request $request, string $message, bool $isBulk): never
+    {
+        if ($request->isAjax()) {
+            Response::json(['ok' => false, 'error' => $message], 422);
+        }
+        Session::flash('error', $message);
+        Response::redirect(url($isBulk ? '/admin/bulk-upload' : '/admin/upload'));
+    }
+}

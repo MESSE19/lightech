@@ -1,0 +1,13 @@
+# Used when the project root is the web root (InfinityFree htdocs, XAMPP htdocs/sub-folder, shared hosting).
+# If you can point the domain's document root at /public, this file is not needed.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never serve private application files or folders.
+    RewriteRule ^(\.env.*|\.git.*|app|config|database|routes|storage|tests|composer\.(json|lock)|README\.md|PROGRESS\.md)(/|$) - [F,L]
+
+    # Send everything else into public/. Unanchored so it also works from a sub-folder.
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

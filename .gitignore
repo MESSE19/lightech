@@ -1,0 +1,17 @@
+.env
+/vendor/
+/storage/resources/*
+!/storage/resources/.gitkeep
+!/storage/resources/.htaccess
+/storage/thumbnails/*
+!/storage/thumbnails/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/*.sqlite
+/storage/*.sqlite-*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tar.gz

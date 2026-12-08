@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+storage/*.sqlite
+storage/*.sqlite-*
+storage/resources/*
+storage/thumbnails/*
+storage/cache/*
+storage/logs/*
+tests
+*.tar.gz
+docker-compose.yml
