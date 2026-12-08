@@ -44,8 +44,8 @@ $initials = strtoupper(implode('', array_map(static fn($w) => mb_substr($w, 0, 1
   <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
   <title><?= e($pageTitle ?? 'Admin — ' . $siteName) ?></title>
   <link rel="icon" type="image/svg+xml" href="<?= e(asset('icons/icon.svg')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>?v=2">
-  <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>?v=2">
+  <link rel="stylesheet" href="<?= e(asset_v('css/app.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset_v('css/admin.css')) ?>">
 </head>
 <body class="admin-body">
   <div class="admin-shell">
@@ -96,7 +96,7 @@ $initials = strtoupper(implode('', array_map(static fn($w) => mb_substr($w, 0, 1
       </div>
     </div>
   </div>
-  <script src="<?= e(asset('js/app.js')) ?>?v=2" defer></script>
+  <script src="<?= e(asset_v('js/app.js')) ?>" defer></script>
   <script>
     (function () {
       var b = document.querySelector('[data-admin-menu]'), nav = document.getElementById('adminNav');

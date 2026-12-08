@@ -1,9 +1,7 @@
 /* Service worker: caches the app shell and gives an offline page. Paths are relative so a sub-folder install works. */
-const CACHE_NAME = 'lyt-library-v2';
+const CACHE_NAME = 'lyt-library-v3';
 const BASE = new URL('./', self.location).pathname;
 const SHELL = [
-  'assets/css/app.css',
-  'assets/js/app.js',
   'assets/icons/icon.svg',
   'assets/icons/icon-192.png',
   'assets/fonts/ibm-plex-sans-latin-400-normal.woff2',

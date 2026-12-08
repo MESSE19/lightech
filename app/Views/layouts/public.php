@@ -36,7 +36,7 @@ $logo = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden
   <meta property="og:url" content="<?= e($canon) ?>">
   <?php if (!empty($ogImage)): ?><meta property="og:image" content="<?= e($ogImage) ?>"><?php endif; ?>
   <title><?= e($pageTitle ?? $siteName) ?></title>
-  <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>?v=2">
+  <link rel="stylesheet" href="<?= e(asset_v('css/app.css')) ?>">
   <?= $extraHead ?? '' ?>
 </head>
 <body class="has-bottom-nav">
@@ -161,6 +161,6 @@ $logo = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden
     <button type="button" data-open-drawer aria-label="More"><?= icon('menu', 20) ?><span>More</span></button>
   </nav>
 
-  <script src="<?= e(asset('js/app.js')) ?>?v=2" defer></script>
+  <script src="<?= e(asset_v('js/app.js')) ?>" defer></script>
 </body>
 </html>

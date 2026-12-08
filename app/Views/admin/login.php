@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#12294A">
   <title><?= e($pageTitle ?? 'Sign in') ?></title>
   <link rel="icon" type="image/svg+xml" href="<?= e(asset('icons/icon.svg')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>?v=2">
-  <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>?v=2">
+  <link rel="stylesheet" href="<?= e(asset_v('css/app.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset_v('css/admin.css')) ?>">
 </head>
 <body>
   <main class="auth-wrap">
