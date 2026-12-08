@@ -259,7 +259,7 @@
         url: url,
         disableAutoFetch: true,
         disableStream: true,
-        rangeChunkSize: 65536,
+        rangeChunkSize: 262144,
         isEvalSupported: false,
         worker: sharedWorker
       }).promise;
@@ -358,7 +358,8 @@
         var ratio = vp.height / vp.width;
         setStatus('');
         build(ratio);
-      }).catch(function () {
+      }).catch(function (err) {
+        if (window.console) console.warn('[viewer] open failed:', err && err.message ? err.message : err);
         setStatus('The preview could not be loaded on this device. You can still download the file.');
       });
     }
@@ -393,7 +394,7 @@
             if (entry.intersectionRatio > 0.35) { currentPage = idx; updateInfo(); }
           }
         });
-      }, { root: pagesEl.scrollHeight > pagesEl.clientHeight ? pagesEl : null, rootMargin: '400px 0px', threshold: [0, 0.35, 0.7] });
+      }, { root: null, rootMargin: '300px 0px', threshold: [0, 0.35, 0.7] });
       pages.forEach(function (p) { observer.observe(p.el); });
     }
 
@@ -411,7 +412,10 @@
           p.el.style.height = 'auto';
           p.ratio = vp.height / vp.width;
         });
-      }).catch(function () { p.rendered = false; });
+      }).catch(function (err) {
+        p.rendered = false;
+        if (window.console) console.warn('[viewer] page ' + num + ' failed:', err && err.message ? err.message : err);
+      });
     }
 
     function updateInfo() {
@@ -447,9 +451,13 @@
     }
 
     var resizeTimer = null;
+    var lastWidth = pagesEl.clientWidth;
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () { if (doc) setZoom(zoom); }, 250);
+      resizeTimer = setTimeout(function () {
+        // Only re-render when the available width really changed (not on mobile URL-bar show/hide).
+        if (doc && Math.abs(pagesEl.clientWidth - lastWidth) > 40) { lastWidth = pagesEl.clientWidth; setZoom(zoom); }
+      }, 250);
     });
 
     var manual = $('[data-load-preview]', el);
