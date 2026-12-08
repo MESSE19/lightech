@@ -1,8 +1,7 @@
 services:
   library:
-    image: lightech-library:latest
-    build: "https://${GITHUB_TOKEN}@github.com/MESSE19/lightech.git#main"
-    pull_policy: build
+    image: ghcr.io/messe19/lightech:latest
+    pull_policy: always
     restart: unless-stopped
     env_file:
       - .env

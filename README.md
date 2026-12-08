@@ -91,12 +91,11 @@ tests/
 
 The live site (https://library.lightyears.tech) runs as the Docker Manager project `library` on the Hostinger VPS, behind Traefik, which handles HTTPS.
 
-- `Dockerfile` builds PHP 8.3 + Apache with `/public` as the web root.
-- `docker-compose.yml` builds the image straight from this repository (`main` branch).
-- The database, uploaded documents and covers live in the `library_storage` volume, so they survive every rebuild.
-- `.env` exists only on the VPS. It is never committed.
+1. A push to `main` runs `.github/workflows/docker-image.yml`. It builds the `Dockerfile` and publishes `ghcr.io/messe19/lightech:latest`.
+2. The VPS project uses `docker-compose.yml`. It pulls that image (`pull_policy: always`). Nothing is built on the server.
+3. To go live, update the `library` project (Docker Manager → library → Update, or the Hostinger API `vps_docker_update`).
 
-**Deploying an update:** push to `main`, then redeploy the `library` project (Docker Manager → library → Update, or `docker compose up -d --build` in `/docker/library`).
+The database, uploaded documents and covers live in the `library_storage` volume, so they survive every update. `.env` exists only on the VPS and is never committed.
 
 ## Hosts where you can't change the document root
 
