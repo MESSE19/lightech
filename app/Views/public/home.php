@@ -14,15 +14,16 @@ $topSubjects = $subjects;
 usort($topSubjects, static fn(array $a, array $b): int => [(int)$b['resource_count'], $a['name']] <=> [(int)$a['resource_count'], $b['name']]);
 $topSubjects = array_slice($topSubjects, 0, 12);
 $hasResources = (int)$stats['resources'] > 0;
+$isEarly = (int)$stats['resources'] < 10; // keep explaining the library until it has a real catalogue
 ?>
 <section class="hero">
   <div class="container">
     <span class="eyebrow">ZIMSEC &amp; Cambridge</span>
     <h1>Past papers, marking schemes and textbooks in one library.</h1>
-    <p class="hero-lede">Search by subject, syllabus code, year or paper number. Preview any document before you download it. No account needed.</p>
+    <p class="hero-lede"><?= e($siteSettings['library_purpose'] ?? '') ?></p>
 
     <div class="search-box-wrap">
-      <form action="<?= e(url('/library')) ?>" method="get" class="search-box search-box-lg" role="search">
+      <form action="<?= e(url('/library')) ?>" method="get" class="search-box search-box-lg" role="search" aria-label="Search the library">
         <?= icon('search', 20) ?>
         <label class="sr-only" for="home-q">Search the library</label>
         <input id="home-q" type="search" name="q" placeholder="Try “0580 paper 2 2023” or “O Level Biology”"
@@ -55,7 +56,46 @@ $hasResources = (int)$stats['resources'] > 0;
   </div>
 </section>
 
+<?php if ($isEarly): ?>
+<section class="section-tight">
+  <div class="container">
+    <div class="intro-panel">
+      <div>
+        <span class="eyebrow"><?= $hasResources ? 'A growing library' : 'Opening soon' ?></span>
+        <h2>What this library will hold</h2>
+        <p><?= e($siteSettings['empty_state_note'] ?? '') ?></p>
+      </div>
+      <ul class="intro-points">
+        <li><?= icon('file-text', 18) ?><span><strong>What:</strong> past papers with marking schemes, syllabuses, teaching guides and revision notes.</span></li>
+        <li><?= icon('users', 18) ?><span><strong>Who for:</strong> ZIMSEC and Cambridge learners preparing for exams, and the teachers preparing them.</span></li>
+        <li><?= icon('check', 18) ?><span><strong>How it is checked:</strong> every document shows its author, curriculum alignment, review status and version. <a href="<?= e(url('/how-we-review')) ?>">How we review</a></span></li>
+        <li><?= icon('message-square', 18) ?><span><strong>Need something now?</strong> <a href="<?= e(url('/request-resource')) ?>">Request a document</a> and we will prioritise it.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if (!empty($collections)): ?>
 <section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Collections</h2>
+        <p class="section-subtitle">Curated sets, each with a named person responsible for keeping them accurate.</p>
+      </div>
+      <a href="<?= e(url('/collections')) ?>" class="link-arrow">All collections <?= icon('chevron-right', 15) ?></a>
+    </div>
+    <div class="collection-grid">
+      <?php foreach (array_slice($collections, 0, 3) as $c): ?>
+        <?= \App\Core\View::renderPartial('partials/collection_card', ['c' => $c]) ?>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<section class="section<?= !empty($collections) ? ' section-surface' : '' ?>">
   <div class="container">
     <div class="section-header">
       <div>
@@ -90,7 +130,8 @@ $hasResources = (int)$stats['resources'] > 0;
   </div>
 </section>
 
-<section class="section section-surface">
+<?php if ($recentResources): ?>
+<section class="section<?= empty($collections) ? ' section-surface' : '' ?>">
   <div class="container">
     <div class="section-header">
       <div>
@@ -108,16 +149,10 @@ $hasResources = (int)$stats['resources'] > 0;
           <?= \App\Core\View::renderPartial('partials/resource_card', ['resource' => $resource]) ?>
         <?php endforeach; ?>
       </div>
-    <?php else: ?>
-      <div class="empty-state">
-        <?= icon('book-open', 32) ?>
-        <h3>The shelves are being stocked</h3>
-        <p>Documents will appear here as soon as they are published. Tell us what you need and we will prioritise it.</p>
-        <a href="<?= e(url('/request-resource')) ?>" class="btn btn-primary btn-sm">Request a resource</a>
-      </div>
     <?php endif; ?>
   </div>
 </section>
+<?php endif; ?>
 
 <section class="section">
   <div class="container">

@@ -1,5 +1,8 @@
 <?php
+use App\Models\GovernanceModel;
+use App\Helpers\Format;
 $ext = strtolower((string)($resource['file_extension'] ?? ''));
+$review = $resource['review_status'] ?? 'unreviewed';
 $hasFile = !empty($resource['uuid']) && !empty($resource['file_id']);
 $isPdf = $ext === 'pdf';
 $isImage = in_array($ext, ['png', 'jpg', 'jpeg'], true);
@@ -20,8 +23,10 @@ $facts = array_filter([
     'Year' => $resource['exam_year'] ?? null,
     'Session' => $resource['exam_session'] ?? null,
     'Paper' => $paper,
+    'Audience' => GovernanceModel::AUDIENCES[$resource['audience'] ?? 'all'] ?? null,
+    'Skill or competency' => $resource['competency'] ?? null,
     'Language' => $resource['language'] ?? null,
-    'Author / publisher' => $resource['author_publisher'] ?? null,
+    'Original publisher' => $resource['author_publisher'] ?? null,
     'Licence' => trim((string)($resource['license_type'] ?? '') . (!empty($resource['copyright_info']) ? ' — ' . $resource['copyright_info'] : '')),
 ], static fn($v) => $v !== null && $v !== '');
 
@@ -53,6 +58,11 @@ $jsonLd = [
       <header class="detail-head">
         <span class="eyebrow"><?= e($resource['board_short_name']) ?> · <?= e($resource['type_name']) ?></span>
         <h1><?= e($resource['title']) ?></h1>
+        <div class="tags" style="margin-bottom:8px;">
+          <?= \App\Core\View::renderPartial('partials/review_badge', ['status' => $review, 'withTitle' => true]) ?>
+          <span class="badge badge-outline">Version <?= e($resource['version_label'] ?? '1.0') ?></span>
+          <?php if (!empty($resource['last_reviewed_at'])): ?><span class="badge badge-outline">Reviewed <?= e(Format::date($resource['last_reviewed_at'])) ?></span><?php endif; ?>
+        </div>
         <p class="lede"><?= e($resource['subject_name']) ?> · <?= e($resource['level_name']) ?><?= !empty($resource['exam_year']) ? ' · ' . e($resource['exam_year']) : '' ?></p>
         <?php if (!empty($resource['description'])): ?>
           <p style="margin:12px 0 0;"><?= nl2br(e($resource['description'])) ?></p>
@@ -86,7 +96,7 @@ $jsonLd = [
           </div>
           <div class="viewer-status">Loading preview…</div>
           <button type="button" class="btn btn-outline btn-sm" data-load-preview hidden>Load preview (uses mobile data)</button>
-          <div class="viewer-pages"></div>
+          <div class="viewer-pages" tabindex="0" role="region" aria-label="Document pages"></div>
           <noscript><div class="viewer-status">Turn on JavaScript to preview this document, or <a href="<?= e($previewUrl) ?>">open the PDF</a>.</div></noscript>
         </div>
       <?php elseif ($hasFile && $isImage): ?>
@@ -117,14 +127,31 @@ $jsonLd = [
         </div>
       <?php endif; ?>
 
+      <?php if (!empty($versions)): ?>
+        <section class="action-card" aria-labelledby="vh-title">
+          <h2 class="panel-title" id="vh-title">Version history</h2>
+          <ol class="version-list">
+            <?php foreach ($versions as $ver): ?>
+              <li>
+                <span class="v-label">v<?= e($ver['version_label']) ?></span>
+                <span class="v-date"><?= e(Format::date($ver['created_at'])) ?></span>
+                <span class="v-notes"><?= e($ver['change_notes'] ?? '') ?></span>
+              </li>
+            <?php endforeach; ?>
+          </ol>
+        </section>
+      <?php endif; ?>
+
       <details class="report-box" id="report"<?= !empty($flashError) ? ' open' : '' ?>>
-        <summary><?= icon('flag', 15) ?> Report a problem with this document</summary>
+        <summary><?= icon('flag', 15) ?> Report a problem or suggest an improvement</summary>
         <div class="report-body">
           <form action="<?= e(url('/resource/' . $resource['slug'] . '/report')) ?>" method="post">
             <?= csrf_field() ?>
             <div class="form-group">
               <label class="form-label" for="rep-reason">What’s wrong?</label>
               <select id="rep-reason" name="reason" class="form-control" required>
+                <option value="content_error">Mistake in the content</option>
+                <option value="improvement">Suggest an improvement</option>
                 <option value="broken_link">File missing or won’t download</option>
                 <option value="corrupt_file">File is corrupt or won’t open</option>
                 <option value="wrong_subject">Wrong subject, level or year</option>
@@ -185,6 +212,34 @@ $jsonLd = [
           </ul>
         </div>
       <?php endif; ?>
+
+      <section class="action-card" aria-labelledby="prov-title">
+        <h2 class="panel-title" id="prov-title">Status and provenance</h2>
+        <div class="prov-status">
+          <?= \App\Core\View::renderPartial('partials/review_badge', ['status' => $review]) ?>
+          <p><?= e(GovernanceModel::REVIEW_HELP[$review] ?? '') ?> <a href="<?= e(url('/how-we-review')) ?>">How we review</a></p>
+        </div>
+        <dl class="facts">
+          <dt>Responsible</dt><dd><?= e($resource['responsible_party'] ?: 'Not stated') ?></dd>
+          <?php if (!empty($resource['reviewed_by'])): ?><dt>Reviewed by</dt><dd><?= e($resource['reviewed_by']) ?></dd><?php endif; ?>
+          <dt>Last reviewed</dt><dd><?= !empty($resource['last_reviewed_at']) ? e(Format::date($resource['last_reviewed_at'])) : 'Not yet reviewed' ?></dd>
+          <dt>Version</dt><dd><?= e($resource['version_label'] ?? '1.0') ?></dd>
+          <dt>Published</dt><dd><?= e(Format::date($resource['published_at'] ?: $resource['created_at'])) ?></dd>
+          <?php if (!empty($resource['content_basis'])): ?><dt>Based on</dt><dd><?= e(GovernanceModel::CONTENT_BASIS[$resource['content_basis']] ?? '') ?></dd><?php endif; ?>
+          <?php if (!empty($resource['curriculum_alignment'])): ?><dt>Aligned to</dt><dd><?= e($resource['curriculum_alignment']) ?></dd><?php endif; ?>
+        </dl>
+        <?php if (!empty($resource['content_basis'])): ?><p class="prov-note"><?= e(GovernanceModel::CONTENT_BASIS_HELP[$resource['content_basis']] ?? '') ?></p><?php endif; ?>
+        <?php if (!empty($resource['evidence_notes'])): ?><h3 class="prov-h">Evidence and piloting</h3><p class="prov-note"><?= nl2br(e($resource['evidence_notes'])) ?></p><?php endif; ?>
+        <?php if (!empty($resource['source_references'])): ?><h3 class="prov-h">Sources</h3><ul class="prov-sources"><?php foreach (preg_split('/\R/', (string)$resource['source_references']) as $src): if (trim($src) === '') continue; ?><li><?= e(trim($src)) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if (!empty($resourceCollections)): ?>
+          <h3 class="prov-h">In collections</h3>
+          <ul class="prov-sources">
+            <?php foreach ($resourceCollections as $col): ?>
+              <li><a href="<?= e(url('/collection/' . $col['slug'])) ?>"><?= e($col['name']) ?></a><?= !empty($col['curator_name']) ? ' — ' . e($col['curator_name']) : '' ?></li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+      </section>
 
       <div class="action-card">
         <h2 class="panel-title">Details</h2>

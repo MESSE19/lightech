@@ -70,6 +70,16 @@ final class PageController
         ]));
     }
 
+    public function standards(Request $request): void
+    {
+        Response::html(View::render('public/standards', [
+            'pageTitle' => 'How we review documents — LightYearTech Library',
+            'metaDescription' => 'How documents in LightYearTech Library are classified, reviewed, versioned and approved before teachers and learners rely on them.',
+            'canonicalUrl' => url('/how-we-review'),
+            'breadcrumbs' => [['label' => 'Home', 'url' => url('/')], ['label' => 'How we review', 'url' => null]],
+        ]));
+    }
+
     public function contact(Request $request): void
     {
         Response::html(View::render('public/contact', [

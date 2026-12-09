@@ -37,6 +37,8 @@ final class SettingsService
             'max_upload_mb' => '50',
             'allowed_extensions' => 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4',
             'resources_per_page' => '12',
+            'library_purpose' => 'A free library of past papers, marking schemes, syllabuses and teaching resources for ZIMSEC and Cambridge learners and teachers, with every document labelled by who made it and how far it has been reviewed.',
+            'empty_state_note' => 'The first collections are being reviewed before they are published. Documents appear here once their author, curriculum alignment and review status have been checked.',
         ];
         try {
             $pdo = Database::pdo();

@@ -22,6 +22,9 @@
     <h2>What we publish</h2>
     <p>We only publish material that is original, openly licensed, in the public domain, or that we have permission to share. If you own the rights to a document and want it removed, use the <a href="<?= e(url('/takedown-request')) ?>">takedown form</a>.</p>
 
+    <h2>How documents are checked</h2>
+    <p>Every document shows its author or responsible department, curriculum alignment, review status, version and date of last review. Read <a href="<?= e(url('/how-we-review')) ?>">how we review documents</a>.</p>
+
     <h2>Missing something?</h2>
     <p>If you can’t find a paper or book, <a href="<?= e(url('/request-resource')) ?>">send us a request</a>. Requests help us decide what to add next.</p>
 

@@ -10,6 +10,7 @@ $navGroups = [
         ['url' => '/admin/bulk-upload', 'icon' => 'file-plus', 'label' => 'Bulk upload'],
     ],
     'Catalogue' => [
+        ['url' => '/admin/collections', 'icon' => 'folder', 'label' => 'Collections'],
         ['url' => '/admin/boards', 'icon' => 'graduation-cap', 'label' => 'Exam boards'],
         ['url' => '/admin/levels', 'icon' => 'layers', 'label' => 'Levels'],
         ['url' => '/admin/subjects', 'icon' => 'book-open', 'label' => 'Subjects'],

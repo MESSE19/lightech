@@ -24,6 +24,9 @@ $chipDefs = [
     'paper' => static fn(string $v): string => 'Paper ' . preg_replace('/^paper\s*/i', '', $v),
     'language' => static fn(string $v): string => $v,
     'format' => static fn(string $v): string => strtoupper($v),
+    'audience' => static fn(string $v): string => 'For ' . strtolower(\App\Models\GovernanceModel::AUDIENCES[$v] ?? $v),
+    'review' => static fn(string $v): string => $v === 'reviewed' ? 'Validated or approved' : \App\Models\GovernanceModel::reviewLabel($v),
+    'collection' => static fn(string $v): string => $lookup($collections, $v),
 ];
 $chips = [];
 foreach ($chipDefs as $key => $label) {
@@ -35,7 +38,7 @@ foreach ($chipDefs as $key => $label) {
     unset($without[$key]);
     $chips[] = ['label' => $label($val), 'url' => url($currentPath) . ($without ? '?' . http_build_query($without) : '')];
 }
-$activeCount = count(array_filter(['level', 'subject', 'type', 'year', 'session', 'paper', 'language', 'format', 'board'], static fn($k) => !empty($_GET[$k])));
+$activeCount = count(array_filter(['level', 'subject', 'type', 'year', 'session', 'paper', 'language', 'format', 'board', 'audience', 'review', 'collection'], static fn($k) => !empty($_GET[$k])));
 $moreOpen = !empty($filters['session']) || !empty($filters['paper']) || !empty($filters['language']) || !empty($filters['format']);
 $boardSelected = $filters['board'] !== '';
 
@@ -59,6 +62,18 @@ if ($pages > 1) {
 }
 ?>
 <?= \App\Core\View::renderPartial('partials/page_head', ['breadcrumbs' => $breadcrumbs ?? [], 'heading' => $heading, 'intro' => $subheading]) ?>
+<?php if (!empty($collectionMeta)): ?>
+  <div class="collection-meta">
+    <div class="container">
+      <?= icon('users', 16) ?>
+      <?php if (!empty($collectionMeta['curator_name'])): ?>
+        <span>Responsible for this collection: <strong><?= e($collectionMeta['curator_name']) ?></strong><?= !empty($collectionMeta['curator_role']) ? ', ' . e($collectionMeta['curator_role']) : '' ?><?php if (!empty($collectionMeta['curator_email'])): ?> · <a href="mailto:<?= e($collectionMeta['curator_email']) ?>"><?= e($collectionMeta['curator_email']) ?></a><?php endif; ?></span>
+      <?php else: ?>
+        <span>The person responsible for this collection will be announced.</span>
+      <?php endif; ?>
+    </div>
+  </div>
+<?php endif; ?>
 
 <div class="container">
   <div class="library-layout">
@@ -124,6 +139,40 @@ if ($pages > 1) {
           </select>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="f-audience">For</label>
+          <select id="f-audience" name="audience" class="form-control">
+            <option value="">Learners and teachers</option>
+            <option value="learners" <?= $filters['audience'] === 'learners' ? 'selected' : '' ?>>Learners</option>
+            <option value="teachers" <?= $filters['audience'] === 'teachers' ? 'selected' : '' ?>>Teachers</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-review">Review status</label>
+          <select id="f-review" name="review" class="form-control">
+            <option value="">Any status</option>
+            <option value="reviewed" <?= $filters['review'] === 'reviewed' ? 'selected' : '' ?>>Validated or approved only</option>
+            <?php foreach (\App\Models\GovernanceModel::REVIEW_STATUSES as $rk => $rl): ?>
+              <option value="<?= e($rk) ?>" <?= $filters['review'] === $rk ? 'selected' : '' ?>><?= e($rl) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <?php if (!empty($collections) && empty($collectionMeta)): ?>
+          <div class="form-group">
+            <label class="form-label" for="f-collection">Collection</label>
+            <select id="f-collection" name="collection" class="form-control">
+              <option value="">All collections</option>
+              <?php foreach ($collections as $col): ?>
+                <option value="<?= e($col['slug']) ?>" <?= $filters['collection'] === $col['slug'] ? 'selected' : '' ?>><?= e($col['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+        <?php elseif (!empty($collectionMeta)): ?>
+          <input type="hidden" name="collection" value="<?= e($collectionMeta['slug']) ?>">
+        <?php endif; ?>
+
         <details<?= $moreOpen ? ' open' : '' ?>>
           <summary>More filters</summary>
           <div class="form-group">
@@ -175,7 +224,7 @@ if ($pages > 1) {
 
     <section aria-label="Results">
       <div class="search-box-wrap" style="max-width:none;margin-bottom:16px;">
-        <form action="<?= e(url($currentPath)) ?>" method="get" class="search-box" role="search">
+        <form action="<?= e(url($currentPath)) ?>" method="get" class="search-box" role="search" aria-label="Library search">
           <?= icon('search', 18) ?>
           <label class="sr-only" for="lib-q">Search</label>
           <input id="lib-q" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Search by title, subject, syllabus code, year or paper"
@@ -231,6 +280,7 @@ if ($pages > 1) {
       <?php endif; ?>
 
       <?php if ($results['items']): ?>
+        <h2 class="sr-only">Results</h2>
         <div id="resourcesContainer" class="resource-grid">
           <?php foreach ($results['items'] as $resource): ?>
             <?= \App\Core\View::renderPartial('partials/resource_card', ['resource' => $resource]) ?>
@@ -250,8 +300,16 @@ if ($pages > 1) {
       <?php else: ?>
         <div class="empty-state">
           <?= icon('search', 32) ?>
-          <h3>Nothing matches yet</h3>
-          <p>Try fewer keywords or remove a filter. If the document isn’t in the library, request it and we’ll look for an authorised copy.</p>
+          <?php if (!empty($collectionMeta) && !$chips): ?>
+            <h3>This collection is being prepared</h3>
+            <p><?= e($siteSettings['empty_state_note'] ?? '') ?></p>
+          <?php elseif ((int)($libraryTotal ?? 1) === 0 && !$chips): ?>
+            <h3>The first documents are on their way</h3>
+            <p><?= e($siteSettings['empty_state_note'] ?? '') ?></p>
+          <?php else: ?>
+            <h3>Nothing matches yet</h3>
+            <p>Try fewer keywords or remove a filter. If the document isn’t in the library, request it and we’ll look for an authorised copy.</p>
+          <?php endif; ?>
           <div class="row" style="justify-content:center;">
             <?php if ($chips): ?><a href="<?= e(url($currentPath)) ?>" class="btn btn-outline btn-sm">Clear filters</a><?php endif; ?>
             <a href="<?= e(url('/request-resource')) ?>" class="btn btn-primary btn-sm">Request this document</a>

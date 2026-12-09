@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 use App\Controllers\AdminAuthController;
 use App\Controllers\AdminCategoryController;
+use App\Controllers\AdminCollectionController;
+use App\Controllers\CollectionController;
 use App\Controllers\AdminDashboardController;
 use App\Controllers\AdminOperationsController;
 use App\Controllers\AdminResourceController;
@@ -26,6 +28,9 @@ return static function (Router $router): void {
     $router->get('/past-papers', [LibraryController::class, 'pastPapers']);
     $router->get('/textbooks', [LibraryController::class, 'textbooks']);
     $router->get('/subjects', [LibraryController::class, 'subjectsDirectory']);
+    $router->get('/collections', [CollectionController::class, 'index']);
+    $router->get('/collection/{slug}', [CollectionController::class, 'show']);
+    $router->get('/how-we-review', [PageController::class, 'standards']);
     $router->get('/board/{slug}', [LibraryController::class, 'boardLanding']);
     $router->get('/board/{boardSlug}/{levelSlug}', [LibraryController::class, 'levelLanding']);
     $router->get('/subject/{slug}', [LibraryController::class, 'subjectLanding']);
@@ -82,6 +87,9 @@ return static function (Router $router): void {
     $router->post('/admin/resources/{id}/unlink/{relatedId}', [AdminResourceController::class, 'unlinkRelated'], ['csrf', 'auth']);
 
     // Admin Category Management
+    $router->get('/admin/collections', [AdminCollectionController::class, 'index'], ['auth', 'perm:categories.manage']);
+    $router->post('/admin/collections', [AdminCollectionController::class, 'save'], ['csrf', 'auth', 'perm:categories.manage']);
+    $router->post('/admin/collections/{id}/delete', [AdminCollectionController::class, 'delete'], ['csrf', 'auth', 'perm:categories.manage']);
     $router->get('/admin/boards', [AdminCategoryController::class, 'boards'], ['auth', 'perm:categories.manage']);
     $router->post('/admin/boards/save', [AdminCategoryController::class, 'saveBoard'], ['csrf', 'auth', 'perm:categories.manage']);
     $router->post('/admin/boards/{id}/delete', [AdminCategoryController::class, 'deleteBoard'], ['csrf', 'auth', 'perm:categories.manage']);

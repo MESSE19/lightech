@@ -119,6 +119,11 @@
       active = i;
     }
 
+    // ARIA combobox pattern so screen readers announce the suggestion list.
+    if (!box.id) box.id = 'suggest-' + Math.random().toString(36).slice(2, 8);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', box.id);
     input.setAttribute('autocomplete', 'off');
     input.setAttribute('aria-expanded', 'false');
 

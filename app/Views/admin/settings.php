@@ -35,6 +35,14 @@
       <input type="text" name="announcement_banner" class="form-control" value="<?= e($settings['announcement_banner'] ?? '') ?>">
     </div>
     <div class="form-group">
+      <label class="form-label" for="s-purpose">Library purpose <span class="opt">(one sentence, shown at the top of the home page)</span></label>
+      <textarea id="s-purpose" name="library_purpose" rows="2" class="form-control"><?= e($settings['library_purpose'] ?? '') ?></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="s-empty">Message while the library is empty <span class="opt">(what is coming and when)</span></label>
+      <textarea id="s-empty" name="empty_state_note" rows="2" class="form-control"><?= e($settings['empty_state_note'] ?? '') ?></textarea>
+    </div>
+    <div class="form-group">
       <label class="form-label">Legal Disclaimer Text</label>
       <textarea name="disclaimer_text" rows="2" class="form-control"><?= e($settings['disclaimer_text'] ?? '') ?></textarea>
     </div>

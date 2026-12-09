@@ -20,7 +20,7 @@ final class HomeController
             Response::redirect(url('/install'));
         }
 
-        $data = CacheService::remember('homepage_data_v1', 60, static function (): array {
+        $data = CacheService::remember('homepage_data_v2', 60, static function (): array {
             return [
                 'stats' => ResourceModel::publicStats(),
                 'boards' => CategoryModel::boards(true),
@@ -30,6 +30,7 @@ final class HomeController
                 'recentResources' => ResourceModel::recent(6),
                 'popularResources' => ResourceModel::mostDownloaded(6),
                 'popularPapers' => ResourceModel::popularPastPapers(6),
+                'collections' => \App\Models\CollectionModel::all(true),
             ];
         });
 

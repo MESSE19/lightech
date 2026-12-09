@@ -124,7 +124,7 @@
         <input id="up-lang" type="text" name="language" class="form-control" value="English">
       </div>
       <div class="form-group">
-        <label class="form-label" for="up-author">Author / Publisher</label>
+        <label class="form-label" for="up-author">Original publisher <span class="opt">(if not you)</span></label>
         <input id="up-author" type="text" name="author_publisher" class="form-control" placeholder="e.g. ZIMSEC / OER Author">
       </div>
     </div>
@@ -178,13 +178,15 @@
       </div>
     </div>
 
+    <?= \App\Core\View::renderPartial('admin/partials/governance', ['resource' => [], 'collections' => $collections, 'selectedCollections' => []]) ?>
+
     <div class="grid-2">
       <div class="form-group">
-        <label class="form-label" for="up-status">Publication Status</label>
+        <label class="form-label" for="up-status">Publication status</label>
         <select id="up-status" name="status" class="form-control">
-          <option value="published">Publish Immediately</option>
-          <option value="draft">Save as Draft</option>
-          <option value="unpublished">Save Unpublished</option>
+          <option value="draft">Save as draft</option>
+          <option value="published">Publish (needs review status “Under review” or higher)</option>
+          <option value="unpublished">Save unpublished</option>
         </select>
       </div>
       <div class="form-group" style="display:flex;align-items:flex-end;gap:12px;">

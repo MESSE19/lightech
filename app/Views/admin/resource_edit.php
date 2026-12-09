@@ -136,9 +136,11 @@
       </div>
     </div>
 
+    <?= \App\Core\View::renderPartial('admin/partials/governance', ['resource' => $resource, 'collections' => $collections, 'selectedCollections' => $selectedCollections]) ?>
+
     <div class="grid-2">
       <div class="form-group">
-        <label class="form-label">Status</label>
+        <label class="form-label">Publication status</label>
         <select name="status" class="form-control">
           <option value="published" <?= $resource['status'] === 'published' ? 'selected' : '' ?>>Published</option>
           <option value="draft" <?= $resource['status'] === 'draft' ? 'selected' : '' ?>>Draft</option>
@@ -153,6 +155,29 @@
       </div>
     </div>
 
-    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <button type="submit" class="btn btn-primary">Save changes</button>
   </form>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h2 style="margin:0 0 12px;">Version history</h2>
+  <?php if (!empty($versions)): ?>
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Version</th><th>Date</th><th>What changed</th><th>Recorded by</th></tr></thead>
+        <tbody>
+          <?php foreach ($versions as $ver): ?>
+            <tr>
+              <td><strong><?= e($ver['version_label']) ?></strong></td>
+              <td class="nowrap"><?= e(\App\Helpers\Format::date($ver['created_at'])) ?></td>
+              <td><?= e($ver['change_notes'] ?? '—') ?></td>
+              <td><?= e($ver['recorded_by_name'] ?? '—') ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php else: ?>
+    <p class="muted" style="margin:0;">No versions recorded yet.</p>
+  <?php endif; ?>
 </div>

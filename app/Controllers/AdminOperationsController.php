@@ -163,6 +163,8 @@ final class AdminOperationsController
             'contact_address' => ['group' => 'contact'],
             'announcement_banner' => ['group' => 'general'],
             'disclaimer_text' => ['group' => 'legal'],
+            'library_purpose' => ['group' => 'content'],
+            'empty_state_note' => ['group' => 'content'],
             'max_upload_mb' => ['group' => 'uploads'],
             'allowed_extensions' => ['group' => 'uploads'],
             'resources_per_page' => ['group' => 'general'],

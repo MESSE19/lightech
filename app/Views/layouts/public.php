@@ -58,13 +58,13 @@ $logo = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden
         <?= $navLink('/zimsec', 'ZIMSEC') ?>
         <?= $navLink('/cambridge', 'Cambridge') ?>
         <?= $navLink('/past-papers', 'Past papers') ?>
-        <?= $navLink('/textbooks', 'Textbooks') ?>
+        <?= $navLink('/collections', 'Collections') ?>
         <?= $navLink('/subjects', 'Subjects') ?>
       </nav>
 
       <div class="header-actions">
         <?php if (!$hideHeaderSearch): ?>
-          <form class="header-search" action="<?= e(url('/library')) ?>" method="get" role="search">
+          <form class="header-search" action="<?= e(url('/library')) ?>" method="get" role="search" aria-label="Site search">
             <?= icon('search', 16) ?>
             <label class="sr-only" for="header-q">Search the library</label>
             <input id="header-q" type="search" name="q" placeholder="Search papers, subjects, codes">
@@ -94,7 +94,9 @@ $logo = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden
       <a href="<?= e(url('/past-papers')) ?>" class="<?= is_active_path('/past-papers') ? 'active' : '' ?>"><?= icon('file-text', 18) ?> Past papers</a>
       <a href="<?= e(url('/textbooks')) ?>" class="<?= is_active_path('/textbooks') ? 'active' : '' ?>"><?= icon('book-open', 18) ?> Textbooks</a>
       <a href="<?= e(url('/subjects')) ?>" class="<?= is_active_path('/subjects') ? 'active' : '' ?>"><?= icon('layers', 18) ?> Subjects</a>
+      <a href="<?= e(url('/collections')) ?>" class="<?= is_active_path('/collections') ? 'active' : '' ?>"><?= icon('folder', 18) ?> Collections</a>
       <div class="group-label">Help</div>
+      <a href="<?= e(url('/how-we-review')) ?>" class="<?= is_active_path('/how-we-review') ? 'active' : '' ?>"><?= icon('check', 18) ?> How we review</a>
       <a href="<?= e(url('/request-resource')) ?>" class="<?= is_active_path('/request-resource') ? 'active' : '' ?>"><?= icon('message-square', 18) ?> Request a resource</a>
       <a href="<?= e(url('/about')) ?>" class="<?= is_active_path('/about') ? 'active' : '' ?>"><?= icon('info', 18) ?> About</a>
       <a href="<?= e(url('/contact')) ?>" class="<?= is_active_path('/contact') ? 'active' : '' ?>"><?= icon('mail', 18) ?> Contact</a>
@@ -116,28 +118,33 @@ $logo = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden
             <span class="brand-mark"><?= $logo ?></span>
             <span class="brand-name"><?= e($siteName) ?></span>
           </a>
-          <p>Free past papers, marking schemes, syllabuses and textbooks for ZIMSEC and Cambridge learners and teachers.</p>
+          <p>Free past papers, marking schemes, syllabuses and teaching resources for ZIMSEC and Cambridge learners and teachers.</p>
+          <?php if (!empty($siteSettings['contact_email'])): ?>
+            <p><a href="mailto:<?= e($siteSettings['contact_email']) ?>"><?= icon('mail', 15) ?> <?= e($siteSettings['contact_email']) ?></a></p>
+          <?php endif; ?>
         </div>
         <div>
-          <h4>Browse</h4>
+          <h2 class="footer-h">Browse</h2>
           <ul>
             <li><a href="<?= e(url('/zimsec')) ?>">ZIMSEC</a></li>
             <li><a href="<?= e(url('/cambridge')) ?>">Cambridge</a></li>
             <li><a href="<?= e(url('/past-papers')) ?>">Past papers</a></li>
             <li><a href="<?= e(url('/textbooks')) ?>">Textbooks</a></li>
+            <li><a href="<?= e(url('/collections')) ?>">Collections</a></li>
             <li><a href="<?= e(url('/subjects')) ?>">All subjects</a></li>
           </ul>
         </div>
         <div>
-          <h4>Help</h4>
+          <h2 class="footer-h">Help</h2>
           <ul>
+            <li><a href="<?= e(url('/how-we-review')) ?>">How we review documents</a></li>
             <li><a href="<?= e(url('/request-resource')) ?>">Request a resource</a></li>
             <li><a href="<?= e(url('/about')) ?>">About</a></li>
             <li><a href="<?= e(url('/contact')) ?>">Contact</a></li>
           </ul>
         </div>
         <div>
-          <h4>Policies</h4>
+          <h2 class="footer-h">Policies</h2>
           <ul>
             <li><a href="<?= e(url('/privacy-policy')) ?>">Privacy</a></li>
             <li><a href="<?= e(url('/terms')) ?>">Terms of use</a></li>

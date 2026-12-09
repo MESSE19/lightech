@@ -19,5 +19,6 @@ $pdfSrc = ($thumb === '' && $ext === 'pdf' && !empty($resource['uuid'])) ? url('
     <div class="kicker"><strong><?= e($resource['board_short_name'] ?? '') ?></strong><?= $kicker ? ' · ' . e(implode(' · ', $kicker)) : '' ?></div>
     <h3 class="title"><a href="<?= e($detailUrl) ?>"><?= e($resource['title']) ?></a></h3>
     <div class="sub"><?= e(implode(' · ', $sub)) ?><?= !empty($resource['syllabus_code']) ? ' · ' . e($resource['syllabus_code']) : '' ?></div>
+    <div class="card-review"><?= \App\Core\View::renderPartial('partials/review_badge', ['status' => $resource['review_status'] ?? 'unreviewed']) ?></div>
   </div>
 </article>

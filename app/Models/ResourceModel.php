@@ -129,6 +129,26 @@ final class ResourceModel
             $params[] = (string)$filters['format'];
         }
 
+        if (!empty($filters['audience']) && in_array($filters['audience'], ['learners', 'teachers'], true)) {
+            // "all" documents serve both audiences, so they appear under either filter.
+            $where[] = "(r.audience = ? OR r.audience = 'all')";
+            $params[] = (string)$filters['audience'];
+        }
+
+        if (!empty($filters['review'])) {
+            if ($filters['review'] === 'reviewed') {
+                $where[] = "r.review_status IN ('validated', 'approved')";
+            } elseif (in_array($filters['review'], ['unreviewed', 'proposed', 'validated', 'approved'], true)) {
+                $where[] = 'r.review_status = ?';
+                $params[] = (string)$filters['review'];
+            }
+        }
+
+        if (!empty($filters['collection'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM collection_resources cr JOIN collections c ON c.id = cr.collection_id WHERE cr.resource_id = r.id AND c.slug = ?)';
+            $params[] = (string)$filters['collection'];
+        }
+
         $q = trim((string)($filters['q'] ?? ''));
         $relevanceExpr = '0';
         $relevanceParams = [];
@@ -153,9 +173,12 @@ final class ResourceModel
                     OR b.name LIKE ?
                     OR l.name LIKE ?
                     OR rt.name LIKE ?
+                    OR COALESCE(r.competency, '') LIKE ?
+                    OR COALESCE(r.responsible_party, '') LIKE ?
+                    OR COALESCE(r.author_publisher, '') LIKE ?
                     OR EXISTS (SELECT 1 FROM resource_keywords rk WHERE rk.resource_id = r.id AND rk.keyword LIKE ?)
                 )";
-                for ($i = 0; $i < 12; $i++) {
+                for ($i = 0; $i < 15; $i++) {
                     $params[] = $like;
                 }
             }

@@ -44,6 +44,55 @@ final class MigrationService
         self::migrate($pdo, $driver);
         require_once BASE_PATH . '/database/Seeder.php';
         Seeder::run($pdo);
+        self::runPending($pdo, $driver);
+    }
+
+    /**
+     * Applies incremental migrations (database/migrations/NNN_name.php) that have not run yet.
+     * Each file returns a callable(PDO $pdo, string $driver): void and must be safe to re-run.
+     *
+     * @return string[] names of the migrations applied
+     */
+    public static function runPending(PDO $pdo, string $driver): array
+    {
+        $pdo->exec($driver === 'sqlite'
+            ? 'CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration TEXT NOT NULL UNIQUE, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)'
+            : 'CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `migration` VARCHAR(190) NOT NULL, `applied_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uq_migration` (`migration`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+
+        $applied = array_flip($pdo->query('SELECT migration FROM migrations')->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        $files = glob(BASE_PATH . '/database/migrations/*.php') ?: [];
+        sort($files);
+
+        $ran = [];
+        foreach ($files as $file) {
+            $name = basename($file, '.php');
+            if (isset($applied[$name])) {
+                continue;
+            }
+            $migration = require $file;
+            if (!is_callable($migration)) {
+                throw new RuntimeException('Migration does not return a callable: ' . $name);
+            }
+            $migration($pdo, $driver);
+            $pdo->prepare('INSERT INTO migrations (migration) VALUES (?)')->execute([$name]);
+            $ran[] = $name;
+        }
+        return $ran;
+    }
+
+    public static function columnExists(PDO $pdo, string $driver, string $table, string $column): bool
+    {
+        if ($driver === 'sqlite') {
+            foreach ($pdo->query('PRAGMA table_info(' . $table . ')')->fetchAll(PDO::FETCH_ASSOC) as $col) {
+                if (strcasecmp((string)$col['name'], $column) === 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $stmt = $pdo->prepare('SHOW COLUMNS FROM `' . str_replace('`', '', $table) . '` LIKE ?');
+        $stmt->execute([$column]);
+        return (bool)$stmt->fetch();
     }
 
     private static function executeSqlBatch(PDO $pdo, string $sql): void

@@ -37,6 +37,8 @@ final class ResourceController
             'keywords' => $keywords,
             'linkedResources' => $linked,
             'similarResources' => $similar,
+            'versions' => \App\Models\GovernanceModel::versions((int)$resource['id']),
+            'resourceCollections' => \App\Models\CollectionModel::forResource((int)$resource['id']),
             'flashSuccess' => Session::flash('success'),
             'flashError' => Session::flash('error'),
             'breadcrumbs' => [
@@ -58,7 +60,7 @@ final class ResourceController
 
         $reason = trim((string)$request->post('reason', ''));
         $details = trim((string)$request->post('details', ''));
-        $allowedReasons = ['broken_link', 'wrong_subject', 'corrupt_file', 'copyright_issue', 'poor_quality', 'other'];
+        $allowedReasons = ['broken_link', 'wrong_subject', 'corrupt_file', 'copyright_issue', 'poor_quality', 'content_error', 'improvement', 'other'];
 
         if (!in_array($reason, $allowedReasons, true) || mb_strlen($details) < 5) {
             Session::flash('error', 'Choose what’s wrong and add a short description.');

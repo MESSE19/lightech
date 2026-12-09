@@ -482,6 +482,71 @@ try {
         @unlink($basePath . '/storage/thumbnails/' . $coverJson['thumbnail']);
     }
 
+    // ---- Editorial governance (appraisal requirements) ----
+    assertTrue(\App\Core\MigrationService::columnExists($pdo, 'sqlite', 'resources', 'review_status'), 'Migration 002 adds review_status to resources');
+    assertSame([], \App\Core\MigrationService::runPending($pdo, 'sqlite'), 'Re-running migrations is a no-op once applied');
+    $pdo->exec('DELETE FROM resource_versions WHERE resource_id = ' . (int)$draftId);
+    (require $basePath . '/database/migrations/002_governance_collections_versions.php')($pdo, 'sqlite');
+    $verCount = (int)$pdo->query('SELECT COUNT(*) FROM resource_versions WHERE resource_id = ' . (int)$draftId)->fetchColumn();
+    assertSame(1, $verCount, 'Documents that existed before the upgrade get a first version entry (migration is safe to re-run)');
+
+    $postEdit = static function (array $overrides) use ($base, $cookie, $admToken, $draftId, $updatedRow): array {
+        $fields = array_merge([
+            '_csrf' => $admToken,
+            'title' => $updatedRow['title'], 'description' => 'Reviewed composition guide',
+            'board_id' => $updatedRow['board_id'], 'level_id' => $updatedRow['level_id'],
+            'subject_id' => $updatedRow['subject_id'], 'resource_type_id' => $updatedRow['resource_type_id'],
+            'language' => 'English', 'license_type' => 'Authorized Educational Use', 'rights_confirmed' => '1',
+            'status' => 'published', 'review_status' => 'unreviewed', 'audience' => 'teachers',
+            'responsible_party' => 'English Department', 'curriculum_alignment' => 'ZIMSEC O Level English 1122',
+            'competency' => 'Descriptive writing', 'content_basis' => 'established', 'version_label' => '1.0',
+        ], $overrides);
+        return httpReq($base . '/admin/resources/' . $draftId . '/edit', 'POST',
+            ['Content-Type: application/x-www-form-urlencoded', 'Cookie: ' . $cookie], http_build_query($fields));
+    };
+
+    $pdo->prepare("UPDATE resources SET status = 'draft', review_status = 'unreviewed' WHERE id = ?")->execute([$draftId]);
+    $postEdit([]);
+    $row = ResourceModel::findById($draftId);
+    assertTrue($row['status'] !== 'published', 'Workflow: an unreviewed document cannot be published');
+
+    $postEdit(['review_status' => 'validated', 'reviewed_by' => 'T. Moyo, Head of English', 'version_label' => '1.1', 'change_notes' => 'Marks corrected']);
+    $row = ResourceModel::findById($draftId);
+    assertSame('published', $row['status'], 'Workflow: a validated document can be published');
+    assertSame(date('Y-m-d'), (string)$row['last_reviewed_at'], 'Validating a document stamps the review date');
+    assertSame('teachers', $row['audience'], 'Audience is saved');
+    $latest = \App\Models\GovernanceModel::versions($draftId)[0] ?? [];
+    assertTrue(($latest['version_label'] ?? '') === '1.1' && ($latest['change_notes'] ?? '') === 'Marks corrected', 'Changing the version records it with change notes');
+
+    $detail = httpReq($base . '/resource/' . $row['slug']);
+    assertTrue(str_contains($detail['body'], 'Status and provenance') && str_contains($detail['body'], 'English Department') && str_contains($detail['body'], 'T. Moyo'), 'Document page shows responsible party and reviewer');
+    assertTrue(str_contains($detail['body'], 'Validated') && str_contains($detail['body'], 'Version history') && str_contains($detail['body'], 'Marks corrected'), 'Document page shows review status and version history');
+    assertTrue(str_contains($detail['body'], 'suggest an improvement'), 'Document page offers improvement suggestions');
+
+    $reviewedOnly = httpReq($base . '/library?review=reviewed');
+    assertTrue(str_contains($reviewedOnly['body'], htmlspecialchars($row['title'], ENT_QUOTES)), 'Library filter "validated or approved only" includes validated documents');
+    $teachers = httpReq($base . '/library?audience=learners&review=reviewed');
+    assertTrue(!str_contains($teachers['body'], 'href="/resource/' . $row['slug'] . '"'), 'Audience filter excludes teacher-only documents from the learner view');
+
+    // Collections: a named person is required before a collection is marked Available.
+    $colPage = httpReq($base . '/admin/collections', 'GET', ['Cookie: ' . $cookie]);
+    preg_match('/name="_csrf" value="([^"]+)"/', (string)$colPage['body'], $ccm);
+    $colToken = $ccm[1] ?? $admToken;
+    httpReq($base . '/admin/collections', 'POST', ['Content-Type: application/x-www-form-urlencoded', 'Cookie: ' . $cookie],
+        http_build_query(['_csrf' => $colToken, 'name' => 'Unowned Collection', 'status' => 'active']));
+    assertTrue(\App\Models\CollectionModel::findBySlug('unowned-collection') === null, 'An Available collection without a named person is rejected');
+    httpReq($base . '/admin/collections', 'POST', ['Content-Type: application/x-www-form-urlencoded', 'Cookie: ' . $cookie],
+        http_build_query(['_csrf' => $colToken, 'name' => 'Composition and English Language', 'summary' => 'Writing guides and marking criteria.', 'curator_name' => 'R. Chikore', 'curator_role' => 'Head of English', 'status' => 'active', 'audience' => 'teachers']));
+    $collection = \App\Models\CollectionModel::findBySlug('composition-and-english-language');
+    assertTrue($collection !== null, 'Admin can create a collection with a named person responsible');
+    \App\Models\CollectionModel::syncResource($draftId, [(int)$collection['id']]);
+    $colPublic = httpReq($base . '/collection/composition-and-english-language');
+    assertTrue($colPublic['status'] === 200 && str_contains($colPublic['body'], 'R. Chikore') && str_contains($colPublic['body'], htmlspecialchars($row['title'], ENT_QUOTES)), 'Collection page names the person responsible and lists its documents');
+    $standards = httpReq($base . '/how-we-review');
+    assertTrue($standards['status'] === 200 && str_contains($standards['body'], 'Officially approved'), 'How-we-review page explains the review statuses');
+    $homeNow = httpReq($base . '/');
+    assertTrue(str_contains($homeNow['body'], 'labelled by who made it'), 'Home page states the library purpose in one sentence');
+
     // Public Request & Report POST via HTTP
     $reqPage = httpReq($base . '/request-resource');
     $reqCookie = '';

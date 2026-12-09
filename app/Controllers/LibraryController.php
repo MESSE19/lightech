@@ -26,6 +26,9 @@ final class LibraryController
             'paper' => (string)$request->query('paper', ''),
             'language' => (string)$request->query('language', ''),
             'format' => (string)$request->query('format', ''),
+            'audience' => (string)$request->query('audience', ''),
+            'review' => (string)$request->query('review', ''),
+            'collection' => $presetFilters['collection'] ?? (string)$request->query('collection', ''),
             'sort' => (string)$request->query('sort', $request->query('q') ? 'relevance' : 'recent'),
             'page' => max(1, (int)$request->query('page', 1)),
             'per_page' => $perPage,
@@ -63,6 +66,9 @@ final class LibraryController
             'subjects' => $subjects,
             'resourceTypes' => $resourceTypes,
             'facets' => $facets,
+            'collections' => \App\Models\CollectionModel::all(true),
+            'collectionMeta' => $presetFilters['collection_meta'] ?? null,
+            'libraryTotal' => (int)(ResourceModel::publicStats()['resources'] ?? 0),
         ]));
     }
 

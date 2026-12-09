@@ -8,6 +8,8 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\Models\CategoryModel;
+use App\Models\CollectionModel;
+use App\Models\GovernanceModel;
 use App\Models\ResourceModel;
 use App\Services\ActivityLogger;
 use App\Services\AuthService;
@@ -55,6 +57,9 @@ final class AdminResourceController
             'subjects' => CategoryModel::subjects(true),
             'resourceTypes' => CategoryModel::resourceTypes(true),
             'existingResources' => ResourceModel::search(['per_page' => 60, 'sort' => 'recent'], false)['items'],
+            'collections' => CollectionModel::all(false),
+            'resource' => [],
+            'selectedCollections' => [],
             'maxUploadMb' => (int)SettingsService::get('max_upload_mb', '50'),
             'allowedExtensions' => SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4'),
             'flashSuccess' => Session::flash('success'),
@@ -94,6 +99,14 @@ final class AdminResourceController
         if ($status === 'published' && !$rightsConfirmed) {
             $this->uploadFail($request, 'You must confirm distribution rights before publishing materials.', $isBulk);
         }
+        $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d));
+        $heldBack = false;
+        if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
+            // Workflow rule: nothing goes public until it has at least been submitted for review.
+            $status = 'draft';
+            $heldBack = true;
+        }
+        $collectionIds = (array)$request->post('collections', []);
 
         $maxMb = (int)SettingsService::get('max_upload_mb', '50');
         $allowedExt = array_filter(array_map('trim', explode(',', strtolower(SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4')))));
@@ -177,6 +190,10 @@ final class AdminResourceController
                     'uploaded_by' => AuthService::id(),
                 ], $stored, $keywords);
 
+                GovernanceModel::save($resourceId, $governance);
+                GovernanceModel::recordVersion($resourceId, $governance['version_label'], trim((string)$request->post('change_notes', '')) ?: 'First version uploaded.', GovernanceModel::primaryFileId($resourceId), AuthService::id());
+                CollectionModel::syncResource($resourceId, $collectionIds);
+
                 if ($linkedId > 0) {
                     ResourceModel::linkRelated($resourceId, $linkedId, $relationType);
                 }
@@ -191,7 +208,11 @@ final class AdminResourceController
         CacheService::flush();
 
         if ($createdCount > 0 && !$errors) {
-            Session::flash('success', $createdCount === 1 ? 'Resource uploaded successfully.' : "{$createdCount} resources uploaded successfully.");
+            $done = $createdCount === 1 ? 'Document uploaded.' : "{$createdCount} documents uploaded.";
+            if ($heldBack) {
+                $done .= ' Saved as draft: set the review status to at least "Under review" before publishing.';
+            }
+            Session::flash('success', $done);
             if ($request->isAjax()) {
                 Response::json(['ok' => true, 'created' => $createdCount, 'redirect' => url('/admin/resources')]);
             }
@@ -226,6 +247,9 @@ final class AdminResourceController
             'resource' => $resource,
             'keywords' => implode(', ', ResourceModel::keywordsFor($id)),
             'linkedResources' => ResourceModel::linkedResources($id),
+            'versions' => GovernanceModel::versions($id),
+            'collections' => CollectionModel::all(false),
+            'selectedCollections' => CollectionModel::idsForResource($id),
             'allResources' => ResourceModel::search(['per_page' => 80, 'sort' => 'title'], false)['items'],
             'boards' => CategoryModel::boards(false),
             'levels' => CategoryModel::levels(null, false),
@@ -248,6 +272,12 @@ final class AdminResourceController
         $rightsConfirmed = $request->post('rights_confirmed') === '1';
         if ($status === 'published' && !$rightsConfirmed) {
             Session::flash('error', 'Distribution rights must be confirmed before publishing.');
+            Response::redirect(url('/admin/resources/' . $id . '/edit'));
+        }
+
+        $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d), $resource);
+        if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
+            Session::flash('error', 'Set the review status to at least "Under review" before publishing. Documents that nobody has checked stay in draft.');
             Response::redirect(url('/admin/resources/' . $id . '/edit'));
         }
 
@@ -300,6 +330,18 @@ final class AdminResourceController
             'status' => $status,
         ], $keywords, $newFileMeta);
 
+        // Version history: a new file, or a changed version number, is recorded with its change notes.
+        $previousVersion = (string)($resource['version_label'] ?? '1.0');
+        if ($newFileMeta !== null && $governance['version_label'] === $previousVersion) {
+            $governance['version_label'] = GovernanceModel::nextVersion($previousVersion);
+        }
+        GovernanceModel::save($id, $governance);
+        if ($newFileMeta !== null || $governance['version_label'] !== $previousVersion) {
+            $notes = trim((string)$request->post('change_notes', ''));
+            GovernanceModel::recordVersion($id, $governance['version_label'], $notes !== '' ? $notes : ($newFileMeta !== null ? 'File replaced.' : null), $newFileMeta !== null ? GovernanceModel::primaryFileId($id) : null, AuthService::id());
+        }
+        CollectionModel::syncResource($id, (array)$request->post('collections', []));
+
         if ($staleAutoCover && $thumbnailPath === $resource['thumbnail_path']) {
             // The file changed, so the page-1 cover is out of date. Clearing it lets the resources page regenerate it.
             ResourceModel::setThumbnail($id, null);
@@ -313,7 +355,7 @@ final class AdminResourceController
 
         CacheService::flush();
         ActivityLogger::log(AuthService::id(), 'resource_updated', 'resource', $id, 'Updated resource metadata: ' . trim((string)$request->post('title', '')), [], $request->ip(), $request->userAgent());
-        Session::flash('success', 'Resource updated successfully.');
+        Session::flash('success', 'Document saved.');
         Response::redirect(url('/admin/resources/' . $id . '/edit'));
     }
 
@@ -326,7 +368,11 @@ final class AdminResourceController
         }
         $target = (string)$request->post('status', $resource['status'] === 'published' ? 'unpublished' : 'published');
         if ($target === 'published' && empty($resource['rights_confirmed'])) {
-            Session::flash('error', 'Cannot publish without confirming distribution rights first. Edit the resource to confirm rights.');
+            Session::flash('error', 'Confirm the distribution rights on the document before publishing it.');
+            Response::redirect(url('/admin/resources'));
+        }
+        if ($target === 'published' && !GovernanceModel::canPublish($resource['review_status'] ?? 'unreviewed')) {
+            Session::flash('error', '"' . $resource['title'] . '" has not been submitted for review. Edit it and set the review status to at least "Under review" first.');
             Response::redirect(url('/admin/resources'));
         }
         ResourceModel::setStatus($id, $target);
