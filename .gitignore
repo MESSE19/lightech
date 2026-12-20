@@ -1,0 +1,36 @@
+# LightYears: only our own code is tracked. Everything else is ignored by default.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/course-studio/
+!/deploy/
+!/schools/
+!/moodle/
+/moodle/*
+!/moodle/public/
+/moodle/public/*
+!/moodle/public/local/
+/moodle/public/local/*
+!/moodle/public/local/lightyears/
+
+# Never commit secrets, data or build output
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+id_*
+test-ai-keys.ps1
+node_modules/
+dist/
+course-studio/data/
+test-results/
+*.sqlite
+*.sqlite-*
+
+# Archives and generated files
+*.tgz
+*.zip
+*.tar.gz
+*.log

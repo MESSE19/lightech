@@ -1,0 +1,17 @@
+<div class="ly-welcome">
+  <section class="ly-hero" aria-labelledby="ly-heading">
+    <div class="ly-intro">
+      <h1 id="ly-heading">Lightyears<br><em>School Portal</em></h1>
+      <p>Your school, your classroom, and your family’s progress in one place.</p>
+      <div class="ly-actions"><a class="ly-primary" href="{{welcomeurl}}">{{welcomelabel}} <span aria-hidden="true">→</span></a><a class="ly-secondary" href="{{registerurl}}">Registration</a></div>
+    </div>
+    <div class="ly-campuses" aria-label="Choose your school">
+      {{#schools}}<a href="{{url}}"><img src="{{crest}}" width="52" height="62" alt=""><span>{{name}}</span></a>{{/schools}}
+    </div>
+  </section>
+  {{> local_lightyears/portalbuttons}}
+  <div class="ly-paths">
+    <a href="{{schoolurl}}"><strong>Staff &amp; classes</strong><span>Name your class, invite students, and download your roster.</span><b>Open schools →</b></a>
+    <a href="{{registerurl}}"><strong>Student registration</strong><span>Join your class with an invitation from your teacher.</span><b>Registration guide →</b></a>
+  </div>
+</div>
