@@ -1,0 +1,8 @@
+moodle/** text=auto eol=lf
+course-studio/** text=auto eol=lf
+schools/** text=auto eol=lf
+deploy/** text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.pdf binary

@@ -1,0 +1,18 @@
+{{!
+    @template local_lightyears/portalbuttons
+    Portal choices. Each card is one link; the description is part of the accessible name via aria-describedby.
+}}
+<nav class="ly-portal-buttons" aria-label="Portals">
+  <ul class="ly-portal-list">
+  {{#portalbuttons}}
+    <li>
+      <a class="ly-portal-card ly-role-{{role}}" href="{{destination}}" aria-describedby="ly-role-{{role}}">
+        <span class="ly-portal-icon" aria-hidden="true"><i class="fa {{icon}}"></i></span>
+        <span class="ly-portal-name">{{label}}</span>
+        <span class="ly-portal-desc" id="ly-role-{{role}}">{{description}}</span>
+        <span class="ly-portal-go" aria-hidden="true">Open →</span>
+      </a>
+    </li>
+  {{/portalbuttons}}
+  </ul>
+</nav>

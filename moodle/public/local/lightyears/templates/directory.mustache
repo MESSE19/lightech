@@ -1,0 +1,11 @@
+<div class="row g-3">
+    {{#schools}}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a class="card h-100 text-center p-4" href="{{url}}">
+            <img src="{{crest}}" width="110" height="120" style="object-fit:contain" class="mx-auto mb-3" alt="">
+            <span class="h5">{{{name}}}</span>
+        </a>
+    </div>
+    {{/schools}}
+    {{^schools}}<p>{{#str}}emptydirectory, local_lightyears{{/str}}</p>{{/schools}}
+</div>

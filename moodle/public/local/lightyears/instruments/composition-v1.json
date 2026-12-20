@@ -1,0 +1,173 @@
+{
+  "version": "FGS-F3-50-v1",
+  "status": "School developmental instrument",
+  "maximum": 50,
+  "genres": {
+    "narrative": [
+      [
+        "Relevance to the title or prompt",
+        4,
+        "Sustain a connection to the situation in the title."
+      ],
+      [
+        "Introduction and conflict",
+        4,
+        "Establish a character, a situation and an emerging problem."
+      ],
+      [
+        "Rising action",
+        6,
+        "Build the stakes and prepare for the turning point."
+      ],
+      [
+        "Climax",
+        7,
+        "Develop the decisive moment at a pace that fits its importance."
+      ],
+      [
+        "Resolution and conclusion",
+        5,
+        "Show consequences that follow from the story."
+      ],
+      [
+        "Organisation and coherence",
+        4,
+        "Connect events and paragraphs in a clear sequence."
+      ],
+      [
+        "Character and motivation",
+        4,
+        "Reveal motives through decisions and reactions."
+      ],
+      [
+        "Scene and dialogue",
+        4,
+        "Use setting, action and speech to develop key moments."
+      ],
+      [
+        "Viewpoint and tense",
+        4,
+        "Keep the narrator and time relationships clear."
+      ],
+      [
+        "Vocabulary and sentence variety",
+        4,
+        "Choose precise words and varied sentences."
+      ],
+      [
+        "Technical accuracy",
+        4,
+        "Control grammar, spelling, punctuation and paragraphs."
+      ]
+    ],
+    "descriptive": [
+      [
+        "Relevance and subject",
+        4,
+        "Establish what or whom the piece describes."
+      ],
+      [
+        "Dominant impression",
+        5,
+        "Select details that support a distinctive overall impression."
+      ],
+      [
+        "Distinctive details",
+        6,
+        "Use observations specific to this subject."
+      ],
+      [
+        "Illustration and showing",
+        7,
+        "Make qualities observable through examples or actions."
+      ],
+      [
+        "Paragraph organisation",
+        4,
+        "Group and sequence details purposefully."
+      ],
+      [
+        "Opening and ending",
+        4,
+        "Introduce the subject and leave a purposeful final impression."
+      ],
+      [
+        "Vocabulary and precision",
+        4,
+        "Use exact and appropriate descriptive words."
+      ],
+      [
+        "Sentence construction",
+        4,
+        "Control sentence shape, rhythm and connections."
+      ],
+      [
+        "Grammar and agreement",
+        4,
+        "Use accurate forms and grammatical relationships."
+      ],
+      [
+        "Voice and effect",
+        4,
+        "Sustain a personal and effective perspective."
+      ],
+      [
+        "Spelling and punctuation",
+        4,
+        "Present the description clearly and accurately."
+      ]
+    ],
+    "expository": [
+      [
+        "Relevance and focus",
+        5,
+        "Address the precise question throughout."
+      ],
+      [
+        "Range of recommendations",
+        8,
+        "Offer distinct and plausible proposals."
+      ],
+      [
+        "Explanation and feasibility",
+        7,
+        "Explain how and under what conditions the proposals work."
+      ],
+      [
+        "Organisation and coherence",
+        6,
+        "Group related ideas and develop each paragraph."
+      ],
+      [
+        "Introduction and conclusion",
+        4,
+        "State the purpose and synthesise the argument."
+      ],
+      [
+        "Grammar and agreement",
+        6,
+        "Control agreement, articles, prepositions and grammar."
+      ],
+      [
+        "Sentence construction",
+        5,
+        "Build clear sentences with logical connections."
+      ],
+      [
+        "Vocabulary and precision",
+        4,
+        "Use accurate subject terms."
+      ],
+      [
+        "Spelling and punctuation",
+        3,
+        "Use conventions that make meaning clear."
+      ],
+      [
+        "Formal register",
+        2,
+        "Maintain a tone suited to explanation."
+      ]
+    ]
+  }
+}

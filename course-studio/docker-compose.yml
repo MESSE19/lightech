@@ -1,0 +1,19 @@
+services:
+  studio:
+    build: .
+    image: lightyears/course-studio:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      STUDIO_LMS_URL: https://lightyears.tech
+      STUDIO_TRUST_PROXY: loopback, uniquelocal
+    volumes:
+      - studio_data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.course-studio.rule=Host(`studio.lightyears.tech`)
+      - traefik.http.routers.course-studio.entrypoints=websecure
+      - traefik.http.routers.course-studio.tls.certresolver=letsencrypt
+      - traefik.http.services.course-studio.loadbalancer.server.port=3000
+volumes:
+  studio_data:

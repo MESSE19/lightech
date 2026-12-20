@@ -1,0 +1,31 @@
+# Include these host blocks in the edge Caddy configuration when deploying.
+# Redirect only the public entry URL. Deep links and sessions stay on the LMS.
+academy.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/academy.php 302
+    respond 404
+}
+
+director.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/director.php 302
+    respond 404
+}
+
+teacher.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/hub.php 302
+    respond 404
+}
+
+family.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/family.php 302
+    respond 404
+}
+
+learn.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/student.php 302
+    respond 404
+}
+
+student.lightyears.tech {
+    redir / https://lightyears.tech/local/lightyears/student.php 302
+    respond 404
+}

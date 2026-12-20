@@ -151,3 +151,19 @@ Then restore `storage/resources/` and `storage/thumbnails/` to the same server p
 php tests/run_tests.php
 ```
 This runs the full automated verification suite covering database migrations, category CRUD, authentication & rate limiting, CSRF protection, file upload validation (including rejecting dangerous PHP/double-extension payloads), SHA-256 duplicate detection, search & filtering, PDF preview without download count inflation, HTTP Range downloads, soft delete/restore, resource requests/reports, and live HTTP endpoint integration checks.
+
+---
+
+# LightYears LMS
+
+The LightYears school learning platform lives alongside the library in this repository.
+
+| Folder | What it is |
+|---|---|
+| `moodle/public/local/lightyears` | The LightYears Moodle plugin: portals (teacher, student, family, director, academy), AI features, Course Studio bridge and native course sync |
+| `course-studio` | LightYears Course Studio: course, assessment and lesson authoring (Node + React), deployed at studio.lightyears.tech |
+| `schools` | School content and resources |
+| `deploy` | Deployment scripts and server configuration |
+
+Moodle core is not in this repository. Install Moodle 5.0 and place the plugin in `local/lightyears`.
+Secrets (AI keys, the studio shared secret) live only on the server and in Moodle settings, never in Git.

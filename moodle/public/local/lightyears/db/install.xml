@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/lightyears/db" VERSION="20261214" COMMENT="School registration and fees">
+<TABLES>
+<TABLE NAME="local_lightyears_invite" COMMENT="School invite records">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="classid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="kind" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="email" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="digest" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="expires" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="childid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="admissionkey" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="issuer" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="revoked" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="uniqueentry" UNIQUE="true" FIELDS="digest"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_fee" COMMENT="School fee records">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="classid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="period" TYPE="char" LENGTH="80" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="currency" TYPE="char" LENGTH="3" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="amount" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="details" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="modified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="uniqueentry" UNIQUE="true" FIELDS="classid,studentid,period,currency"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_result" COMMENT="Manually marked subject term results">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+<FIELD NAME="classid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+<FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+<FIELD NAME="period" TYPE="char" LENGTH="80" NOTNULL="true"/>
+<FIELD NAME="score" TYPE="char" LENGTH="12" NOTNULL="true"/>
+<FIELD NAME="maxscore" TYPE="char" LENGTH="12" NOTNULL="true"/>
+<FIELD NAME="markerid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+<FIELD NAME="modified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+<FIELD NAME="writingreview" TYPE="text" NOTNULL="false" COMMENT="Explicitly published writing competency snapshot for this term"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="termstudent" UNIQUE="true" FIELDS="courseid,classid,studentid,period"/></INDEXES>
+</TABLE>
+</TABLES>
+</XMLDB>

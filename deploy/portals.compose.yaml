@@ -1,0 +1,77 @@
+{
+  "services": {
+    "portal-routes": {
+      "image": "busybox:1.37.0",
+      "command": [
+        "sleep",
+        "2147483647"
+      ],
+      "user": "65534:65534",
+      "restart": "unless-stopped",
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "mem_limit": "16m",
+      "pids_limit": 8,
+      "labels": {
+        "traefik.enable": "true",
+        "traefik.http.services.ly-aliases.loadbalancer.server.port": "8080",
+        "traefik.http.routers.ly-teacher.rule": "Host(`teacher.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-teacher.entrypoints": "websecure",
+        "traefik.http.routers.ly-teacher.tls": "true",
+        "traefik.http.routers.ly-teacher.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-teacher.service": "noop@internal",
+        "traefik.http.routers.ly-teacher.middlewares": "ly-to-hub",
+        "traefik.http.middlewares.ly-to-hub.redirectregex.regex": "^https://[^/]+/.*",
+        "traefik.http.middlewares.ly-to-hub.redirectregex.replacement": "https://lightyears.tech/local/lightyears/hub.php",
+        "traefik.http.middlewares.ly-to-hub.redirectregex.permanent": "false",
+        "traefik.http.routers.ly-family.rule": "Host(`family.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-family.entrypoints": "websecure",
+        "traefik.http.routers.ly-family.tls": "true",
+        "traefik.http.routers.ly-family.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-family.service": "noop@internal",
+        "traefik.http.routers.ly-family.middlewares": "ly-to-family",
+        "traefik.http.middlewares.ly-to-family.redirectregex.regex": "^https://[^/]+/.*",
+        "traefik.http.middlewares.ly-to-family.redirectregex.replacement": "https://lightyears.tech/local/lightyears/family.php",
+        "traefik.http.middlewares.ly-to-family.redirectregex.permanent": "false",
+        "traefik.http.routers.ly-student.rule": "Host(`student.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-student.entrypoints": "websecure",
+        "traefik.http.routers.ly-student.tls": "true",
+        "traefik.http.routers.ly-student.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-student.service": "noop@internal",
+        "traefik.http.routers.ly-student.middlewares": "ly-to-student",
+        "traefik.http.middlewares.ly-to-student.redirectregex.regex": "^https://[^/]+/.*",
+        "traefik.http.middlewares.ly-to-student.redirectregex.replacement": "https://lightyears.tech/local/lightyears/student.php",
+        "traefik.http.middlewares.ly-to-student.redirectregex.permanent": "false",
+        "traefik.http.routers.ly-learn.rule": "Host(`learn.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-learn.entrypoints": "websecure",
+        "traefik.http.routers.ly-learn.tls": "true",
+        "traefik.http.routers.ly-learn.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-learn.service": "noop@internal",
+        "traefik.http.routers.ly-learn.middlewares": "ly-to-student",
+        "traefik.http.routers.ly-director.rule": "Host(`director.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-director.entrypoints": "websecure",
+        "traefik.http.routers.ly-director.tls": "true",
+        "traefik.http.routers.ly-director.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-director.service": "noop@internal",
+        "traefik.http.routers.ly-director.middlewares": "ly-to-director",
+        "traefik.http.middlewares.ly-to-director.redirectregex.regex": "^https://[^/]+/.*",
+        "traefik.http.middlewares.ly-to-director.redirectregex.replacement": "https://lightyears.tech/local/lightyears/director.php",
+        "traefik.http.middlewares.ly-to-director.redirectregex.permanent": "false",
+        "traefik.http.routers.ly-academy.rule": "Host(`academy.lightyears.tech`) && Path(`/`)",
+        "traefik.http.routers.ly-academy.entrypoints": "websecure",
+        "traefik.http.routers.ly-academy.tls": "true",
+        "traefik.http.routers.ly-academy.tls.certresolver": "letsencrypt",
+        "traefik.http.routers.ly-academy.service": "noop@internal",
+        "traefik.http.routers.ly-academy.middlewares": "ly-to-academy",
+        "traefik.http.middlewares.ly-to-academy.redirectregex.regex": "^https://[^/]+/.*",
+        "traefik.http.middlewares.ly-to-academy.redirectregex.replacement": "https://lightyears.tech/local/lightyears/academy.php",
+        "traefik.http.middlewares.ly-to-academy.redirectregex.permanent": "false"
+      }
+    }
+  }
+}
