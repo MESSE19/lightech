@@ -98,6 +98,7 @@ $initials = strtoupper(implode('', array_map(static fn($w) => mb_substr($w, 0, 1
     </div>
   </div>
   <script src="<?= e(asset_v('js/app.js')) ?>" defer></script>
+  <script src="<?= e(asset_v('js/upload.js')) ?>" defer></script>
   <script>
     (function () {
       var b = document.querySelector('[data-admin-menu]'), nav = document.getElementById('adminNav');

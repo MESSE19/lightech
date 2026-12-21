@@ -6,9 +6,6 @@ namespace App\Core;
 use App\Services\SettingsService;
 use Throwable;
 
-/**
- * Application bootstrapper: autoloader, env, error handling, database, and view globals.
- */
 final class Bootstrap
 {
     private static bool $autoloaderRegistered = false;

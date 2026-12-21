@@ -1,8 +1,3 @@
--- ============================================================================
--- LightYearTech Library — SQLite Schema (Automated Testing & Local Dev Mode)
--- Mirrors database/schema.sql 1:1
--- ============================================================================
-
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS migrations (

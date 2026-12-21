@@ -166,6 +166,7 @@ final class AdminOperationsController
             'library_purpose' => ['group' => 'content'],
             'empty_state_note' => ['group' => 'content'],
             'max_upload_mb' => ['group' => 'uploads'],
+            'pdf_compress_above_mb' => ['group' => 'uploads'],
             'allowed_extensions' => ['group' => 'uploads'],
             'resources_per_page' => ['group' => 'general'],
         ];
@@ -174,6 +175,8 @@ final class AdminOperationsController
             $val = trim((string)$request->post($key, ''));
             if ($key === 'max_upload_mb') {
                 $val = (string)max(1, min(500, (int)$val));
+            } elseif ($key === 'pdf_compress_above_mb') {
+                $val = (string)max(1, min(500, (int)$val ?: 33));
             } elseif ($key === 'resources_per_page') {
                 $val = (string)max(6, min(48, (int)$val));
             }

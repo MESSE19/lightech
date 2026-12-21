@@ -52,6 +52,10 @@
         <input type="number" name="max_upload_mb" min="1" max="500" class="form-control" value="<?= e($settings['max_upload_mb'] ?? '50') ?>">
       </div>
       <div class="form-group">
+        <label class="form-label" for="set-compress">Compress PDFs larger than (MB)</label>
+        <input id="set-compress" type="number" name="pdf_compress_above_mb" min="1" max="500" class="form-control" value="<?= e($settings['pdf_compress_above_mb'] ?? '33') ?>">
+      </div>
+      <div class="form-group">
         <label class="form-label">Resources Per Page</label>
         <input type="number" name="resources_per_page" min="6" max="48" class="form-control" value="<?= e($settings['resources_per_page'] ?? '12') ?>">
       </div>

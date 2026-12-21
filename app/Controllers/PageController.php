@@ -143,7 +143,6 @@ final class PageController
             Response::redirect(url('/takedown-request'));
         }
 
-        // Match resource by slug if URL provided, otherwise record as high-priority request/report
         $resourceId = (int)$request->post('resource_id', 0);
         if ($resourceId <= 0 && preg_match('#/resource/([a-z0-9-]+)#i', $resourceUrl, $m)) {
             $found = ResourceModel::findBySlug($m[1], false);

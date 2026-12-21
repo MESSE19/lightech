@@ -6,9 +6,6 @@ namespace App\Models;
 use App\Core\Database;
 use App\Helpers\Format;
 
-/**
- * Curated collections. Each collection has a named person responsible for its content.
- */
 final class CollectionModel
 {
     public const STATUSES = [
@@ -16,7 +13,6 @@ final class CollectionModel
         'active' => 'Available',
     ];
 
-    /** @return array<int, array<string, mixed>> */
     public static function all(bool $publicOnly = true): array
     {
         $published = "r.status = 'published' AND r.deleted_at IS NULL";
@@ -79,7 +75,6 @@ final class CollectionModel
         $pdo->prepare('DELETE FROM collections WHERE id = ?')->execute([$id]);
     }
 
-    /** @return int[] collection ids the resource belongs to */
     public static function idsForResource(int $resourceId): array
     {
         $stmt = Database::pdo()->prepare('SELECT collection_id FROM collection_resources WHERE resource_id = ?');
@@ -87,7 +82,6 @@ final class CollectionModel
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []);
     }
 
-    /** @return array<int, array<string, mixed>> */
     public static function forResource(int $resourceId): array
     {
         $stmt = Database::pdo()->prepare('SELECT c.* FROM collections c JOIN collection_resources cr ON cr.collection_id = c.id WHERE cr.resource_id = ? ORDER BY c.name');
@@ -95,7 +89,6 @@ final class CollectionModel
         return $stmt->fetchAll() ?: [];
     }
 
-    /** @param int[] $collectionIds */
     public static function syncResource(int $resourceId, array $collectionIds): void
     {
         $pdo = Database::pdo();

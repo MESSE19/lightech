@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-/**
- * Lightweight file-based cache in storage/cache/ to speed up public pages on shared hosting.
- */
 final class CacheService
 {
     private static function dir(): string

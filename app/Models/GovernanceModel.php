@@ -5,12 +5,8 @@ namespace App\Models;
 
 use App\Core\Database;
 
-/**
- * Editorial governance for resources: provenance fields, the review workflow and version history.
- */
 final class GovernanceModel
 {
-    /** Review workflow, in order. A document must be at least "proposed" before it can be published. */
     public const REVIEW_STATUSES = [
         'unreviewed' => 'Not yet reviewed',
         'proposed' => 'Under review',
@@ -31,7 +27,6 @@ final class GovernanceModel
         'teachers' => 'Teachers',
     ];
 
-    /** Distinguishes official requirements from established methods and new proposals. */
     public const CONTENT_BASIS = [
         'official' => 'Official requirement',
         'established' => 'Established methodology',
@@ -56,11 +51,6 @@ final class GovernanceModel
         return in_array($reviewStatus ?? 'unreviewed', self::PUBLISHABLE_REVIEW, true);
     }
 
-    /**
-     * Normalises governance input from an admin form.
-     *
-     * @return array<string, string|null>
-     */
     public static function fromInput(callable $post, ?array $existing = null): array
     {
         $clean = static fn($v, int $max = 255): ?string => ($v = trim((string)$v)) === '' ? null : mb_substr($v, 0, $max);
@@ -99,7 +89,6 @@ final class GovernanceModel
 
     public static function save(int $resourceId, array $g): void
     {
-        // Moving a document to validated/approved without a date stamps today's date.
         if (in_array($g['review_status'], ['validated', 'approved'], true) && empty($g['last_reviewed_at'])) {
             $g['last_reviewed_at'] = date('Y-m-d');
         }
@@ -124,7 +113,6 @@ final class GovernanceModel
         $stmt->execute([$resourceId, $label, $notes !== null && trim($notes) !== '' ? trim($notes) : null, $fileId, $adminId, date('Y-m-d H:i:s')]);
     }
 
-    /** @return array<int, array<string, mixed>> newest first */
     public static function versions(int $resourceId): array
     {
         $stmt = Database::pdo()->prepare(
@@ -144,7 +132,6 @@ final class GovernanceModel
         return $id ? (int)$id : null;
     }
 
-    /** Suggests the next version number: 1.0 → 1.1, 2.3 → 2.4, anything else gets " (rev)". */
     public static function nextVersion(string $current): string
     {
         if (preg_match('/^(\d+)\.(\d+)$/', trim($current), $m)) {

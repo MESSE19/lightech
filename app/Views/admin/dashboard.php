@@ -44,7 +44,6 @@
   </div>
 </div>
 
-<!-- 14-Day Download Trend Chart -->
 <div class="card" style="margin-bottom:20px;">
   <h2 style="margin:0 0 12px;font-size:1.05rem;color:var(--primary-dark);">Downloads, last 14 days</h2>
   <?php

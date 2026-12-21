@@ -7,9 +7,6 @@ use App\Core\Database;
 use App\Core\Session;
 use PDO;
 
-/**
- * Handles administrator authentication, rate limiting, RBAC permissions, and session security.
- */
 final class AuthService
 {
     private const SESSION_USER_KEY = 'admin_user_id';
@@ -96,11 +93,6 @@ final class AuthService
         return (int)$ipStmt->fetchColumn() >= ($maxAttempts * 3);
     }
 
-    /**
-     * Attempt administrator login with password_verify and session regeneration.
-     *
-     * @return array{ok: bool, error?: string, user?: array}
-     */
     public static function attempt(string $identifier, string $password, string $ip, string $userAgent = ''): array
     {
         $identifier = trim($identifier);
@@ -129,7 +121,6 @@ final class AuthService
             return ['ok' => false, 'error' => 'Invalid credentials or inactive account.'];
         }
 
-        // Rehash password if algorithm parameters upgraded
         if (password_needs_rehash((string)$admin['password_hash'], PASSWORD_DEFAULT)) {
             $newHash = password_hash($password, PASSWORD_DEFAULT);
             $upd = $pdo->prepare('UPDATE administrators SET password_hash = ? WHERE id = ?');

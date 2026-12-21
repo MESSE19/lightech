@@ -9,7 +9,6 @@ use Throwable;
 
 final class SettingsService
 {
-    /** @var array<string, string>|null */
     private static ?array $cache = null;
 
     public static function clearCache(): void
@@ -17,9 +16,6 @@ final class SettingsService
         self::$cache = null;
     }
 
-    /**
-     * @return array<string, string>
-     */
     public static function allSafe(): array
     {
         if (self::$cache !== null) {
@@ -35,6 +31,7 @@ final class SettingsService
             'announcement_banner' => '',
             'disclaimer_text' => 'LightYearTech Library is an independent educational resource platform and is not officially affiliated with ZIMSEC or Cambridge Assessment International Education.',
             'max_upload_mb' => '50',
+            'pdf_compress_above_mb' => '33',
             'allowed_extensions' => 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4',
             'resources_per_page' => '12',
             'library_purpose' => 'A free library of past papers, marking schemes, syllabuses and teaching resources for ZIMSEC and Cambridge learners and teachers, with every document labelled by who made it and how far it has been reviewed.',

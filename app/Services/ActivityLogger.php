@@ -35,7 +35,6 @@ final class ActivityLogger
                 date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable) {
-            // Never allow audit logging failure to crash primary workflow
         }
     }
 }

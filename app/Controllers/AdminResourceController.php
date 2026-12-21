@@ -14,6 +14,7 @@ use App\Models\ResourceModel;
 use App\Services\ActivityLogger;
 use App\Services\AuthService;
 use App\Services\CacheService;
+use App\Services\ChunkedUploadService;
 use App\Services\MetadataExtractor;
 use App\Services\SettingsService;
 use App\Services\StorageService;
@@ -61,6 +62,7 @@ final class AdminResourceController
             'resource' => [],
             'selectedCollections' => [],
             'maxUploadMb' => (int)SettingsService::get('max_upload_mb', '50'),
+            'compressAboveMb' => (int)SettingsService::get('pdf_compress_above_mb', '33'),
             'allowedExtensions' => SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4'),
             'flashSuccess' => Session::flash('success'),
             'flashError' => Session::flash('error'),
@@ -70,7 +72,11 @@ final class AdminResourceController
     public function store(Request $request): void
     {
         $isBulk = $request->post('upload_mode') === 'bulk';
-        $files = $request->files('resource_files');
+        $chunked = (array)$request->post('chunked', []);
+        $files = array_merge(
+            ChunkedUploadService::collect($chunked['resource_files'] ?? [], (int)AuthService::id()),
+            $request->files('resource_files')
+        );
         if (!$files) {
             $single = $request->file('resource_file');
             if ($single && ($single['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
@@ -102,7 +108,6 @@ final class AdminResourceController
         $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d));
         $heldBack = false;
         if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
-            // Workflow rule: nothing goes public until it has at least been submitted for review.
             $status = 'draft';
             $heldBack = true;
         }
@@ -130,6 +135,7 @@ final class AdminResourceController
 
         $createdCount = 0;
         $errors = [];
+        $compressionNotes = [];
         $linkedId = (int)$request->post('related_resource_id', 0);
         $relationType = (string)$request->post('relation_type', 'companion');
         $allowDuplicate = $request->post('allow_duplicate') === '1';
@@ -151,6 +157,9 @@ final class AdminResourceController
                 }
 
                 $stored = $storage->storeResourceUpload($file, $maxMb, $allowedExt);
+                if (!empty($stored['compressed_from'])) {
+                    $compressionNotes[] = sprintf('%s was compressed from %.1f MB to %.1f MB.', $stored['original_filename'], $stored['compressed_from'] / 1048576, $stored['file_size'] / 1048576);
+                }
                 $detected = MetadataExtractor::parseFilename($stored['original_filename']);
 
                 $title = count($files) === 1
@@ -202,6 +211,8 @@ final class AdminResourceController
                 $createdCount++;
             } catch (Throwable $e) {
                 $errors[] = ($file['name'] ?? 'File') . ': ' . $e->getMessage();
+            } finally {
+                ChunkedUploadService::release($file);
             }
         }
 
@@ -211,6 +222,9 @@ final class AdminResourceController
             $done = $createdCount === 1 ? 'Document uploaded.' : "{$createdCount} documents uploaded.";
             if ($heldBack) {
                 $done .= ' Saved as draft: set the review status to at least "Under review" before publishing.';
+            }
+            if ($compressionNotes) {
+                $done .= ' ' . implode(' ', $compressionNotes);
             }
             Session::flash('success', $done);
             if ($request->isAjax()) {
@@ -224,6 +238,24 @@ final class AdminResourceController
             Response::json(['ok' => $createdCount > 0, 'created' => $createdCount, 'error' => $msg], $createdCount > 0 ? 207 : 422);
         }
         $this->uploadFail($request, $msg ?: 'Upload failed.', $isBulk);
+    }
+
+    public function uploadChunk(Request $request): void
+    {
+        try {
+            $result = ChunkedUploadService::receive(
+                (string)$request->post('upload_id', ''),
+                (int)$request->post('index', -1),
+                (int)$request->post('total', 0),
+                (int)$request->post('size', 0),
+                (string)$request->post('name', ''),
+                $request->file('chunk'),
+                (int)AuthService::id()
+            );
+        } catch (Throwable $e) {
+            Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+        Response::json(['ok' => true] + $result);
     }
 
     public function parseFilenameApi(Request $request): void
@@ -272,26 +304,35 @@ final class AdminResourceController
         $rightsConfirmed = $request->post('rights_confirmed') === '1';
         if ($status === 'published' && !$rightsConfirmed) {
             Session::flash('error', 'Distribution rights must be confirmed before publishing.');
-            Response::redirect(url('/admin/resources/' . $id . '/edit'));
+            $this->backToEdit($request, $id);
         }
 
         $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d), $resource);
         if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
+            $this->releaseChunks($request);
             Session::flash('error', 'Set the review status to at least "Under review" before publishing. Documents that nobody has checked stay in draft.');
-            Response::redirect(url('/admin/resources/' . $id . '/edit'));
+            $this->backToEdit($request, $id);
         }
 
         $storage = new StorageService();
         $newFileMeta = null;
-        $replacementFile = $request->file('replacement_file');
+        $compressionNote = '';
+        $chunked = (array)$request->post('chunked', []);
+        $replacementFile = ChunkedUploadService::collect($chunked['replacement_file'] ?? [], (int)AuthService::id())[0]
+            ?? $request->file('replacement_file');
         if ($replacementFile && ($replacementFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
             try {
                 $maxMb = (int)SettingsService::get('max_upload_mb', '50');
                 $allowedExt = array_filter(array_map('trim', explode(',', strtolower(SettingsService::get('allowed_extensions', 'pdf,doc,docx,ppt,pptx,xls,xlsx,txt,png,jpg,jpeg,mp3,mp4')))));
                 $newFileMeta = $storage->storeResourceUpload($replacementFile, $maxMb, $allowedExt);
+                if (!empty($newFileMeta['compressed_from'])) {
+                    $compressionNote = sprintf('The new file was compressed from %.1f MB to %.1f MB.', $newFileMeta['compressed_from'] / 1048576, $newFileMeta['file_size'] / 1048576);
+                }
             } catch (Throwable $e) {
                 Session::flash('error', 'Replacement file error: ' . $e->getMessage());
-                Response::redirect(url('/admin/resources/' . $id . '/edit'));
+                $this->backToEdit($request, $id);
+            } finally {
+                ChunkedUploadService::release($replacementFile);
             }
         }
 
@@ -303,7 +344,7 @@ final class AdminResourceController
                 $thumbnailPath = $storage->storeThumbnailUpload($thumbFile);
             } catch (Throwable $e) {
                 Session::flash('error', 'Thumbnail error: ' . $e->getMessage());
-                Response::redirect(url('/admin/resources/' . $id . '/edit'));
+                $this->backToEdit($request, $id);
             }
         }
 
@@ -330,7 +371,6 @@ final class AdminResourceController
             'status' => $status,
         ], $keywords, $newFileMeta);
 
-        // Version history: a new file, or a changed version number, is recorded with its change notes.
         $previousVersion = (string)($resource['version_label'] ?? '1.0');
         if ($newFileMeta !== null && $governance['version_label'] === $previousVersion) {
             $governance['version_label'] = GovernanceModel::nextVersion($previousVersion);
@@ -343,7 +383,6 @@ final class AdminResourceController
         CollectionModel::syncResource($id, (array)$request->post('collections', []));
 
         if ($staleAutoCover && $thumbnailPath === $resource['thumbnail_path']) {
-            // The file changed, so the page-1 cover is out of date. Clearing it lets the resources page regenerate it.
             ResourceModel::setThumbnail($id, null);
             $storage->thumbnailsDriver()->delete((string)$resource['thumbnail_path']);
         }
@@ -355,8 +394,8 @@ final class AdminResourceController
 
         CacheService::flush();
         ActivityLogger::log(AuthService::id(), 'resource_updated', 'resource', $id, 'Updated resource metadata: ' . trim((string)$request->post('title', '')), [], $request->ip(), $request->userAgent());
-        Session::flash('success', 'Document saved.');
-        Response::redirect(url('/admin/resources/' . $id . '/edit'));
+        Session::flash('success', trim('Document saved. ' . $compressionNote));
+        $this->backToEdit($request, $id);
     }
 
     public function toggleStatus(Request $request, array $params): void
@@ -438,10 +477,6 @@ final class AdminResourceController
         Response::redirect(url('/admin/resources?trashed=1'));
     }
 
-    /**
-     * Streams the primary file of any resource (including drafts) to signed-in administrators.
-     * The resources page uses it to render page 1 of PDFs into cover images.
-     */
     public function sourceFile(Request $request, array $params): void
     {
         $resource = ResourceModel::findById((int)($params['id'] ?? 0));
@@ -459,10 +494,6 @@ final class AdminResourceController
         ResourceController::streamFile($request, $driver, $path, $mime, 'inline', 'source.' . preg_replace('/[^a-z0-9]/', '', $ext), 'private, no-store');
     }
 
-    /**
-     * Saves a cover image rendered in the browser from page 1 of the resource's PDF.
-     * A cover the administrator uploaded by hand is never overwritten unless "replace" is sent.
-     */
     public function saveCover(Request $request, array $params): void
     {
         $id = (int)($params['id'] ?? 0);
@@ -498,8 +529,27 @@ final class AdminResourceController
         Response::json(['ok' => true, 'thumbnail' => $filename, 'url' => url('/thumbnail/' . $filename)]);
     }
 
+    private function backToEdit(Request $request, int $id): never
+    {
+        $target = url('/admin/resources/' . $id . '/edit');
+        if ($request->isAjax()) {
+            Response::json(['ok' => true, 'redirect' => $target]);
+        }
+        Response::redirect($target);
+    }
+
+    private function releaseChunks(Request $request): void
+    {
+        foreach ((array)$request->post('chunked', []) as $tokens) {
+            foreach (ChunkedUploadService::collect($tokens, (int)AuthService::id()) as $file) {
+                ChunkedUploadService::release($file);
+            }
+        }
+    }
+
     private function uploadFail(Request $request, string $message, bool $isBulk): never
     {
+        $this->releaseChunks($request);
         if ($request->isAjax()) {
             Response::json(['ok' => false, 'error' => $message], 422);
         }

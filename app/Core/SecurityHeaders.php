@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * Sets defensive HTTP security headers on every response.
- */
 final class SecurityHeaders
 {
     public static function apply(bool $allowSameOriginFrame = false): void

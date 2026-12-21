@@ -3,12 +3,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * Lightweight regex-backed router supporting route parameters and middleware.
- */
 final class Router
 {
-    /** @var array<int, array{method: string, pattern: string, regex: string, params: array<string>, handler: callable|array, middleware: array<string>}> */
     private array $routes = [];
 
     public function get(string $pattern, callable|array $handler, array $middleware = []): void
@@ -40,9 +36,6 @@ final class Router
         ];
     }
 
-    /**
-     * @return array{handler: callable|array, params: array<string, string>, middleware: array<string>}|null
-     */
     public function match(string $method, string $path): ?array
     {
         $method = strtoupper($method);

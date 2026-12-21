@@ -5,11 +5,6 @@ namespace Database;
 
 use PDO;
 
-/**
- * Idempotent database seeder for LightYearTech Library.
- * Seeds ONLY structural educational categories, roles, and settings.
- * Never fabricates educational papers or administrator passwords.
- */
 final class Seeder
 {
     public static function run(PDO $pdo): void
@@ -58,9 +53,6 @@ final class Seeder
         }
     }
 
-    /**
-     * @return array<string, int>
-     */
     private static function seedBoards(PDO $pdo): array
     {
         $boards = [
@@ -97,14 +89,9 @@ final class Seeder
         return $ids;
     }
 
-    /**
-     * @param array<string, int> $boards
-     * @return array<string, int>
-     */
     private static function seedLevels(PDO $pdo, array $boards): array
     {
         $levels = [
-            // ZIMSEC
             ['board' => 'zimsec', 'name' => 'Early Childhood Development — ECD A and B', 'slug' => 'ecd-a-b', 'group' => 'Early Childhood', 'order' => 1],
             ['board' => 'zimsec', 'name' => 'Grade 1–7', 'slug' => 'grade-1-7', 'group' => 'Primary', 'order' => 2],
             ['board' => 'zimsec', 'name' => 'Form 1', 'slug' => 'form-1', 'group' => 'Junior Secondary', 'order' => 3],
@@ -114,7 +101,6 @@ final class Seeder
             ['board' => 'zimsec', 'name' => 'Form 5 — Advanced Level', 'slug' => 'form-5-a-level', 'group' => 'Advanced Level', 'order' => 7],
             ['board' => 'zimsec', 'name' => 'Form 6 — Advanced Level', 'slug' => 'form-6-a-level', 'group' => 'Advanced Level', 'order' => 8],
 
-            // Cambridge International
             ['board' => 'cambridge', 'name' => 'Cambridge Early Years', 'slug' => 'cambridge-early-years', 'group' => 'Early Years', 'order' => 1],
             ['board' => 'cambridge', 'name' => 'Cambridge Primary', 'slug' => 'cambridge-primary', 'group' => 'Primary', 'order' => 2],
             ['board' => 'cambridge', 'name' => 'Cambridge Lower Secondary', 'slug' => 'cambridge-lower-secondary', 'group' => 'Lower Secondary', 'order' => 3],
@@ -143,9 +129,6 @@ final class Seeder
         return $ids;
     }
 
-    /**
-     * @return array<string, int>
-     */
     private static function seedSubjects(PDO $pdo): array
     {
         $subjects = [
@@ -199,13 +182,6 @@ final class Seeder
         return $ids;
     }
 
-    /**
-     * Associate default subjects with appropriate boards and levels.
-     *
-     * @param array<string, int> $boards
-     * @param array<string, int> $levels
-     * @param array<string, int> $subjects
-     */
     private static function seedSubjectLevels(PDO $pdo, array $boards, array $levels, array $subjects): void
     {
         $zimsecCore = [

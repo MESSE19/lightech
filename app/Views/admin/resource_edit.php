@@ -9,7 +9,7 @@
 </div>
 
 <div class="card">
-  <form action="<?= e(url('/admin/resources/' . $resource['id'] . '/edit')) ?>" method="post" enctype="multipart/form-data">
+  <form action="<?= e(url('/admin/resources/' . $resource['id'] . '/edit')) ?>" method="post" enctype="multipart/form-data" data-chunked-upload="<?= e(url('/admin/upload/chunk')) ?>" data-compress-above="<?= (int)\App\Services\SettingsService::get('pdf_compress_above_mb', '33') * 1048576 ?>">
     <?= csrf_field() ?>
     <div class="form-group">
       <label class="form-label" for="ed-title">Title *</label>
@@ -100,7 +100,7 @@
       </div>
       <div class="form-group">
         <label class="form-label">Replace File (Current: <?= e($resource['original_filename'] ?? 'None') ?>)</label>
-        <input type="file" name="replacement_file" class="form-control">
+        <input type="file" name="replacement_file" class="form-control" data-chunk>
       </div>
     </div>
 

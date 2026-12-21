@@ -7,12 +7,8 @@ use App\Helpers\Format;
 use finfo;
 use RuntimeException;
 
-/**
- * Validates, stores, and streams educational resource files and thumbnails securely.
- */
 final class StorageService
 {
-    /** @var array<string, array<string>> */
     private const ALLOWED_MIMES = [
         'pdf' => ['application/pdf'],
         'doc' => ['application/msword', 'application/octet-stream'],
@@ -29,7 +25,6 @@ final class StorageService
         'mp4' => ['video/mp4', 'application/octet-stream'],
     ];
 
-    /** @var array<string> */
     private const DANGEROUS_EXTENSIONS = [
         'php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar',
         'exe', 'bat', 'cmd', 'sh', 'bash', 'ps1', 'js', 'mjs', 'vbs',
@@ -55,11 +50,6 @@ final class StorageService
         return $this->thumbnailsDriver;
     }
 
-    /**
-     * Validate and store an uploaded resource file.
-     *
-     * @return array{original_filename: string, stored_filename: string, storage_disk: string, storage_path: string, mime_type: string, file_extension: string, file_size: int, checksum_sha256: string}
-     */
     public function storeResourceUpload(array $file, int $maxMb = 50, ?array $allowedExtensions = null): array
     {
         $errorCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
@@ -75,7 +65,6 @@ final class StorageService
         $originalName = basename((string)($file['name'] ?? 'document'));
         $originalName = preg_replace('/[^\w.\-\s()]/u', '_', $originalName) ?: 'document';
 
-        // Block dangerous extensions anywhere in filename (e.g. shell.php.pdf)
         $parts = explode('.', strtolower($originalName));
         if (count($parts) > 1) {
             foreach (array_slice($parts, 1) as $part) {
@@ -96,8 +85,10 @@ final class StorageService
         if ($size <= 0) {
             throw new RuntimeException('Uploaded file cannot be empty.');
         }
-        if ($size > $maxBytes) {
-            throw new RuntimeException("File exceeds maximum allowed upload size of {$maxMb} MB.");
+        $compressible = $ext === 'pdf';
+        $ingestLimit = $compressible ? max($maxBytes, ChunkedUploadService::MAX_TOTAL_BYTES) : $maxBytes;
+        if ($size > $ingestLimit) {
+            throw new RuntimeException('File exceeds maximum allowed upload size of ' . (int)($ingestLimit / 1048576) . ' MB.');
         }
 
         $mime = $this->detectMimeType($tmpPath, $ext);
@@ -107,11 +98,32 @@ final class StorageService
         }
 
         $checksum = hash_file('sha256', $tmpPath) ?: '';
-        $storedFilename = Format::uuidV4() . '.' . $ext;
-        $relativePath = date('Y/m') . '/' . $storedFilename;
+        $sourcePath = $tmpPath;
+        $compressed = null;
+        if ($compressible) {
+            $compressed = (new PdfCompressor())->compressIfLarge($tmpPath);
+            if ($compressed !== null) {
+                $sourcePath = $compressed['path'];
+                $size = $compressed['after'];
+            }
+        }
 
-        if (!$this->resourcesDriver->putFromLocalFile($tmpPath, $relativePath)) {
-            throw new RuntimeException('Failed to store uploaded file safely.');
+        try {
+            if ($size > $maxBytes) {
+                $note = $compressed !== null ? ' even after compression' : '';
+                throw new RuntimeException(sprintf('File is %.1f MB%s. The limit is %d MB.', $size / 1048576, $note, $maxMb));
+            }
+
+            $storedFilename = Format::uuidV4() . '.' . $ext;
+            $relativePath = date('Y/m') . '/' . $storedFilename;
+
+            if (!$this->resourcesDriver->putFromLocalFile($sourcePath, $relativePath)) {
+                throw new RuntimeException('Failed to store uploaded file safely.');
+            }
+        } finally {
+            if ($compressed !== null) {
+                @unlink($compressed['path']);
+            }
         }
 
         return [
@@ -123,6 +135,7 @@ final class StorageService
             'file_extension' => $ext,
             'file_size' => $size,
             'checksum_sha256' => $checksum,
+            'compressed_from' => $compressed['before'] ?? null,
         ];
     }
 

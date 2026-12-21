@@ -85,7 +85,7 @@ final class LocalStorageDriver implements StorageDriverInterface
             if ($start > 0) {
                 fseek($handle, $start);
             }
-            $chunkSize = 65536; // 64 KB chunks for low memory footprint on shared hosting
+            $chunkSize = 65536;
             $remaining = $length;
             while ($remaining > 0 && !feof($handle)) {
                 $readLen = (int)min($chunkSize, $remaining);

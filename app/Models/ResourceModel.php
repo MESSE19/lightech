@@ -39,12 +39,6 @@ final class ResourceModel
         return self::search(['type' => 'past-papers', 'sort' => 'downloads', 'per_page' => $limit, 'page' => 1])['items'];
     }
 
-    /**
-     * Multi-filter search with server-side pagination and multi-term token matching.
-     * Supports queries like "Cambridge Mathematics 0580 Paper 2".
-     *
-     * @return array{items: array, total: int, page: int, per_page: int, total_pages: int}
-     */
     public static function search(array $filters, bool $publicOnly = true): array
     {
         $pdo = Database::pdo();
@@ -130,7 +124,6 @@ final class ResourceModel
         }
 
         if (!empty($filters['audience']) && in_array($filters['audience'], ['learners', 'teachers'], true)) {
-            // "all" documents serve both audiences, so they appear under either filter.
             $where[] = "(r.audience = ? OR r.audience = 'all')";
             $params[] = (string)$filters['audience'];
         }
@@ -158,7 +151,6 @@ final class ResourceModel
             $tokens = array_values(array_filter($tokens, static fn(string $t): bool => mb_strlen($t) >= 1));
             $tokens = array_slice($tokens, 0, 8);
 
-            // Group "paper 2" when consecutive if helpful, while still matching each token across combined searchable columns
             foreach ($tokens as $token) {
                 $like = '%' . $token . '%';
                 $where[] = "(
@@ -618,11 +610,6 @@ final class ResourceModel
         $stmt->execute([$resourceId, $relatedId, $relatedId, $resourceId]);
     }
 
-    /**
-     * Permanently delete a resource and return stored file/thumbnail paths for cleanup.
-     *
-     * @return array{files: array<string>, thumbnail: ?string}
-     */
     public static function purge(int $id): array
     {
         $pdo = Database::pdo();
@@ -642,7 +629,6 @@ final class ResourceModel
         ];
     }
 
-    /** Prefix used for covers rendered automatically from page 1 of a PDF. */
     public const AUTO_COVER_PREFIX = 'auto-';
 
     public static function setThumbnail(int $id, ?string $path): void

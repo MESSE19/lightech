@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * Hardened PHP session manager with HttpOnly, SameSite, and regeneration support.
- */
 final class Session
 {
     public static function start(array $config = []): void
@@ -35,7 +32,6 @@ final class Session
 
         session_start();
 
-        // Enforce session idle timeout
         $lastActivity = $_SESSION['_last_activity'] ?? null;
         if (is_int($lastActivity) && (time() - $lastActivity) > $lifetime) {
             self::destroy();
