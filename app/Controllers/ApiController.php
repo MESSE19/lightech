@@ -264,6 +264,9 @@ final class ApiController
 
     public function moodlePlugin(Request $request): void
     {
+        if (!class_exists(\ZipArchive::class)) {
+            $this->error(503, 'zip_unavailable', 'The plugin package cannot be built on this server.');
+        }
         $dir = BASE_PATH . '/integrations/moodle/lightyeartech';
         $zipPath = BASE_PATH . '/storage/cache/repository_lightyeartech.zip';
         $latest = 0;

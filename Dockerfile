@@ -1,9 +1,9 @@
 FROM php:8.3-apache-bookworm
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ghostscript libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+ && apt-get install -y --no-install-recommends ghostscript libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
- && docker-php-ext-install -j"$(nproc)" pdo_mysql gd opcache \
+ && docker-php-ext-install -j"$(nproc)" pdo_mysql gd opcache zip \
  && rm -rf /var/lib/apt/lists/*
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
