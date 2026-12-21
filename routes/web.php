@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AdminApiKeyController;
 use App\Controllers\AdminAuthController;
+use App\Controllers\ApiController;
 use App\Controllers\AdminCategoryController;
 use App\Controllers\AdminCollectionController;
 use App\Controllers\CollectionController;
@@ -52,6 +54,22 @@ return static function (Router $router): void {
     $router->get('/robots.txt', [PageController::class, 'robotsTxt']);
     $router->get('/sitemap.xml', [PageController::class, 'sitemapXml']);
 
+    $router->get('/api/docs', [ApiController::class, 'docs']);
+    $router->get('/integrations/moodle/repository_lightyeartech.zip', [ApiController::class, 'moodlePlugin']);
+    $router->get('/integrations/php/LightYearLibraryClient.php', [ApiController::class, 'phpClient']);
+    $router->get('/api/v1', [ApiController::class, 'index']);
+    $router->get('/api/v1/resources', [ApiController::class, 'resources']);
+    $router->get('/api/v1/resources/{uuid}', [ApiController::class, 'resource']);
+    $router->get('/api/v1/resources/{uuid}/download', [ApiController::class, 'download']);
+    $router->get('/api/v1/resources/{uuid}/link', [ApiController::class, 'link']);
+    $router->get('/api/v1/files/{uuid}', [ApiController::class, 'signedFile']);
+    $router->get('/api/v1/changes', [ApiController::class, 'changes']);
+    $router->get('/api/v1/taxonomy', [ApiController::class, 'taxonomy']);
+    $router->get('/api/v1/collections', [ApiController::class, 'collections']);
+    $router->get('/api/v1/collections/{slug}', [ApiController::class, 'collection']);
+    foreach (['/api/v1', '/api/v1/resources', '/api/v1/resources/{uuid}', '/api/v1/resources/{uuid}/download', '/api/v1/resources/{uuid}/link', '/api/v1/changes', '/api/v1/taxonomy', '/api/v1/collections', '/api/v1/collections/{slug}'] as $apiPath) {
+        $router->add('OPTIONS', $apiPath, [ApiController::class, 'preflight']);
+    }
     $router->get('/api/search-suggest', [LibraryController::class, 'searchSuggest']);
     $router->get('/api/levels', [LibraryController::class, 'apiLevels']);
 
@@ -79,6 +97,9 @@ return static function (Router $router): void {
     $router->post('/admin/resources/{id}/cover', [AdminResourceController::class, 'saveCover'], ['csrf', 'auth']);
     $router->post('/admin/resources/{id}/unlink/{relatedId}', [AdminResourceController::class, 'unlinkRelated'], ['csrf', 'auth']);
 
+    $router->get('/admin/api-keys', [AdminApiKeyController::class, 'index'], ['auth', 'perm:administrators.manage']);
+    $router->post('/admin/api-keys', [AdminApiKeyController::class, 'create'], ['csrf', 'auth', 'perm:administrators.manage']);
+    $router->post('/admin/api-keys/{id}/revoke', [AdminApiKeyController::class, 'revoke'], ['csrf', 'auth', 'perm:administrators.manage']);
     $router->get('/admin/collections', [AdminCollectionController::class, 'index'], ['auth', 'perm:categories.manage']);
     $router->post('/admin/collections', [AdminCollectionController::class, 'save'], ['csrf', 'auth', 'perm:categories.manage']);
     $router->post('/admin/collections/{id}/delete', [AdminCollectionController::class, 'delete'], ['csrf', 'auth', 'perm:categories.manage']);

@@ -511,6 +511,52 @@ try {
     }
 
     assertTrue(\App\Core\MigrationService::columnExists($pdo, 'sqlite', 'resources', 'review_status'), 'Migration 002 adds review_status to resources');
+    echo "\n--- Library API ---\n";
+    $apiKey = \App\Models\ApiKeyModel::create('Test LMS', true, 'https://lms.example.test', 600, null);
+    $auth = ['Authorization: Bearer ' . $apiKey['secret']];
+    assertSame(401, httpReq($base . '/api/v1/resources')['status'], 'API refuses requests without a key');
+    assertSame(401, httpReq($base . '/api/v1/resources', 'GET', ['Authorization: Bearer lyt_00000000_' . str_repeat('0', 48)])['status'], 'API refuses an unknown key');
+    $list = httpReq($base . '/api/v1/resources?per_page=50', 'GET', $auth);
+    $listJson = json_decode($list['body'], true);
+    assertTrue($list['status'] === 200 && isset($listJson['data'], $listJson['meta']['total']), 'API lists documents with paging meta');
+    $onlyPublished = true;
+    foreach ($listJson['data'] ?? [] as $d) {
+        $row = ResourceModel::findByUuid($d['id'], true);
+        $onlyPublished = $onlyPublished && $row !== null;
+    }
+    assertTrue($onlyPublished, 'API exposes published documents only');
+    $first = ResourceModel::findById((int)$updatedRow['id']);
+    $first = $first ? ['id' => $first['uuid']] : null;
+    if ($first) {
+        $one = httpReq($base . '/api/v1/resources/' . $first['id'], 'GET', $auth);
+        assertTrue($one['status'] === 200 && isset(json_decode($one['body'], true)['data']['versions']), 'API returns one document with its version history');
+        $dl = httpReq($base . '/api/v1/resources/' . $first['id'] . '/download', 'GET', $auth);
+        assertTrue($dl['status'] === 200 && str_starts_with($dl['body'], '%PDF'), 'API key can download the file (' . $dl['status'] . ' ' . substr($dl['body'], 0, 120) . ')');
+        $link = json_decode(httpReq($base . '/api/v1/resources/' . $first['id'] . '/link?expires_in=120', 'GET', $auth)['body'], true)['data']['url'] ?? '';
+        $linkPath = (string)parse_url($link, PHP_URL_PATH) . '?' . (string)parse_url($link, PHP_URL_QUERY);
+        assertSame(200, httpReq($base . $linkPath)['status'], 'Signed link opens the file without a key');
+        assertSame(403, httpReq($base . str_replace('&s=', '&s=0', $linkPath))['status'], 'Tampered signed link is refused');
+        $pre = httpReq($base . '/api/v1/resources', 'OPTIONS', ['Origin: https://lms.example.test']);
+        assertTrue($pre['status'] === 204 && (bool)preg_grep('/^Access-Control-Allow-Origin: https:\/\/lms\.example\.test/i', $pre['headers']), 'CORS preflight allowed for a registered origin only');
+        \App\Models\ApiKeyModel::revoke($apiKey['id']);
+        assertSame(403, httpReq($base . $linkPath)['status'], 'Revoking the key also withdraws the links it created');
+        assertSame(401, httpReq($base . '/api/v1/resources', 'GET', $auth)['status'], 'Revoked key is refused');
+    }
+    $tax = json_decode(httpReq($base . '/api/v1/taxonomy', 'GET', ['Authorization: Bearer ' . \App\Models\ApiKeyModel::create('Tax', false, '', 600, null)['secret']])['body'], true);
+    assertTrue(count($tax['data']['boards'] ?? []) >= 2 && isset($tax['data']['boards'][0]['levels']), 'Taxonomy lists boards with their levels');
+    $searchOnly = \App\Models\ApiKeyModel::create('Search only', false, '', 3, null);
+    if ($first) {
+        assertSame(403, httpReq($base . '/api/v1/resources/' . $first['id'] . '/download', 'GET', ['Authorization: Bearer ' . $searchOnly['secret']])['status'], 'Search-only key cannot download');
+    }
+    $codes = [];
+    for ($i = 0; $i < 12; $i++) {
+        $codes[] = httpReq($base . '/api/v1', 'GET', ['Authorization: Bearer ' . $searchOnly['secret']])['status'];
+    }
+    assertSame(429, end($codes), 'Per-key rate limit answers 429');
+    assertSame(200, httpReq($base . '/api/docs')['status'], 'API reference page is public');
+    $zip = httpReq($base . '/integrations/moodle/repository_lightyeartech.zip');
+    assertTrue($zip['status'] === 200 && str_starts_with($zip['body'], "PK"), 'Moodle plugin downloads as a zip');
+
     assertSame([], \App\Core\MigrationService::runPending($pdo, 'sqlite'), 'Re-running migrations is a no-op once applied');
     $pdo->exec('DELETE FROM resource_versions WHERE resource_id = ' . (int)$draftId);
     (require $basePath . '/database/migrations/002_governance_collections_versions.php')($pdo, 'sqlite');

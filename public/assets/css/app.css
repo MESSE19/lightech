@@ -629,3 +629,11 @@ textarea.form-control { min-height: 96px; resize: vertical; }
 .intro-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .intro-points li { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9375rem; }
 .intro-points svg { color: var(--primary); margin-top: 3px; }
+
+.api-docs pre { background: #0F2340; color: #E8EDF5; padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 0.85rem; line-height: 1.6; }
+.api-docs pre code { background: none; color: inherit; padding: 0; }
+.api-docs :not(pre) > code { background: var(--tint); padding: 1px 5px; border-radius: 4px; font-size: 0.875em; }
+.api-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.api-table th, .api-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.api-table th { font-size: 0.75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.api-table td:first-child { white-space: nowrap; }

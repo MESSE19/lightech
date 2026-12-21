@@ -137,6 +137,17 @@ final class ResourceModel
             }
         }
 
+        if (!empty($filters['updated_since'])) {
+            $where[] = 'r.updated_at >= ?';
+            $params[] = (string)$filters['updated_since'];
+        }
+
+        if (!empty($filters['ids']) && is_array($filters['ids'])) {
+            $ids = array_values(array_filter(array_map('intval', $filters['ids'])));
+            $where[] = $ids ? 'r.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')' : '1 = 0';
+            array_push($params, ...$ids);
+        }
+
         if (!empty($filters['collection'])) {
             $where[] = 'EXISTS (SELECT 1 FROM collection_resources cr JOIN collections c ON c.id = cr.collection_id WHERE cr.resource_id = r.id AND c.slug = ?)';
             $params[] = (string)$filters['collection'];
@@ -196,7 +207,7 @@ final class ResourceModel
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
 
-        $perPage = max(1, min(60, (int)($filters['per_page'] ?? 12)));
+        $perPage = max(1, min(100, (int)($filters['per_page'] ?? 12)));
         $page = max(1, (int)($filters['page'] ?? 1));
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
@@ -206,6 +217,7 @@ final class ResourceModel
         $orderBy = match ($sort) {
             'downloads' => 'r.download_count DESC, r.created_at DESC',
             'title' => 'r.title ASC',
+            'updated' => 'r.updated_at DESC, r.id DESC',
             'year' => 'COALESCE(r.exam_year, 0) DESC, r.created_at DESC',
             'relevance' => $q !== '' ? 'relevance_score DESC, r.download_count DESC, r.created_at DESC' : 'r.created_at DESC',
             default => 'COALESCE(r.published_at, r.created_at) DESC, r.id DESC',

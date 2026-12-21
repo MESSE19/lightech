@@ -23,6 +23,7 @@ $navGroups = [
     'System' => [
         ['url' => '/admin/analytics', 'icon' => 'bar-chart-2', 'label' => 'Analytics'],
         ['url' => '/admin/administrators', 'icon' => 'users', 'label' => 'Staff accounts'],
+        ['url' => '/admin/api-keys', 'icon' => 'key', 'label' => 'API keys'],
         ['url' => '/admin/settings', 'icon' => 'settings', 'label' => 'Site settings'],
         ['url' => '/admin/logs', 'icon' => 'activity', 'label' => 'Activity log'],
     ],
