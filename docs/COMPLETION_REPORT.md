@@ -1,6 +1,6 @@
 # Completion report
 
-Written 23 December 2026 for branch `add-lms-platform`. **Live since 23 December 2026: the Moodle plugin (commit eb93c08) and Course Studio (commit 88376bf). Not live yet: the library changes.** "Complete" means built and covered by an automated test.
+Written 23 December 2026 for branch `add-lms-platform`. **Live since 23 December 2026: the Moodle plugin (commit eb93c08) and Course Studio (commit ec30b86). Not live yet: the library changes.** "Complete" means built and covered by an automated test.
 "Partial" says what is missing.
 
 ## Platform and competency
