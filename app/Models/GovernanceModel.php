@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Services\AuthService;
+use RuntimeException;
 
 final class GovernanceModel
 {
@@ -11,14 +13,14 @@ final class GovernanceModel
         'unreviewed' => 'Not yet reviewed',
         'proposed' => 'Under review',
         'validated' => 'Validated',
-        'approved' => 'Officially approved',
+        'approved' => 'Officially approved by the school',
     ];
 
     public const REVIEW_HELP = [
         'unreviewed' => 'Nobody has checked this document yet. Use it with care.',
-        'proposed' => 'Submitted for review. A subject specialist is checking it against the curriculum.',
+        'proposed' => 'Submitted for review. A subject specialist is checking it against the curriculum. The public cannot see it yet.',
         'validated' => 'Checked by a subject specialist for accuracy and curriculum alignment.',
-        'approved' => 'Validated and formally approved for use by the responsible department.',
+        'approved' => 'Validated and formally approved for use by the responsible department. This is a school decision, not an approval by an exam board.',
     ];
 
     public const AUDIENCES = [
@@ -30,7 +32,7 @@ final class GovernanceModel
     public const CONTENT_BASIS = [
         'official' => 'Official requirement',
         'established' => 'Established methodology',
-        'innovation' => 'Proposed school innovation',
+        'innovation' => 'Proposed internal school material',
     ];
 
     public const CONTENT_BASIS_HELP = [
@@ -39,16 +41,25 @@ final class GovernanceModel
         'innovation' => 'A new approach proposed by teachers. Not an official requirement.',
     ];
 
-    public const PUBLISHABLE_REVIEW = ['proposed', 'validated', 'approved'];
+    public const PUBLISHABLE_REVIEW = ['validated', 'approved'];
+
+    /** Who issued the document, in words nobody can mistake for an exam board's approval. */
+    public static function origin(array $r): string
+    {
+        if (($r['content_basis'] ?? '') === 'official') {
+            return 'Official document';
+        }
+        return ($r['content_basis'] ?? '') === 'innovation' ? 'Proposed internal school material' : 'School or publisher material';
+    }
 
     public static function reviewLabel(?string $status): string
     {
         return self::REVIEW_STATUSES[$status ?? 'unreviewed'] ?? self::REVIEW_STATUSES['unreviewed'];
     }
 
-    public static function canPublish(?string $reviewStatus): bool
+    public static function canPublish(?string $reviewStatus, ?string $basis = null): bool
     {
-        return in_array($reviewStatus ?? 'unreviewed', self::PUBLISHABLE_REVIEW, true);
+        return $basis === 'official' || in_array($reviewStatus ?? 'unreviewed', self::PUBLISHABLE_REVIEW, true);
     }
 
     public static function fromInput(callable $post, ?array $existing = null): array
@@ -85,6 +96,46 @@ final class GovernanceModel
             'evidence_notes' => $clean($post('evidence_notes', ''), 4000),
             'source_references' => $clean($post('source_references', ''), 4000),
         ];
+    }
+
+    /**
+     * Apply the review rules to submitted values. The reviewer is always the signed-in person, never typed text.
+     * Changing the content of a reviewed document sends it back to review unless a reviewer makes the change.
+     */
+    public static function review(array $g, ?array $old, bool $fileChanged): array
+    {
+        $user = AuthService::user() ?? [];
+        $was = (string)($old['review_status'] ?? 'unreviewed');
+        $want = $g['review_status'];
+        $need = ['validated' => 'resources.review', 'approved' => 'resources.approve'][$want] ?? null;
+        if ($g['content_basis'] === 'official') {
+            if (empty($g['source_references'])) {
+                throw new RuntimeException('Name the official source before marking a document as an official requirement.');
+            }
+            if (($old['content_basis'] ?? '') !== 'official' && !AuthService::can('resources.review')) {
+                throw new RuntimeException('Only a reviewer can mark a document as an official requirement.');
+            }
+        }
+        $changed = $fileChanged || ($old && (($old['content_basis'] ?? null) ?: null) !== $g['content_basis']);
+        if ($want === $was && !$changed) {
+            $g['reviewed_by'] = $old['reviewed_by'] ?? null;
+            $g['last_reviewed_at'] = $old['last_reviewed_at'] ?? null;
+            return $g;
+        }
+        if ($need !== null && !AuthService::can($need)) {
+            if ($want !== $was) {
+                throw new RuntimeException('Your account cannot set the review status to "' . self::REVIEW_STATUSES[$want] . '".');
+            }
+            $want = 'proposed';
+            $need = null;
+        }
+        if ($need !== null && !AuthService::can('*') && (!$old || (int)($old['uploaded_by'] ?? 0) === (int)($user['id'] ?? 0))) {
+            throw new RuntimeException('Someone other than the person who uploaded a document must review it.');
+        }
+        $g['review_status'] = $want;
+        $g['reviewed_by'] = $need !== null ? $user['full_name'] . ', ' . $user['role_display_name'] : null;
+        $g['last_reviewed_at'] = $need !== null ? date('Y-m-d') : null;
+        return $g;
     }
 
     public static function save(int $resourceId, array $g): void

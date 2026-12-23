@@ -7,6 +7,9 @@ final class SecurityHeaders
 {
     public static function apply(bool $allowSameOriginFrame = false): void
     {
+        if (Request::secure($_SERVER)) {
+            header('Strict-Transport-Security: max-age=31536000');
+        }
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');

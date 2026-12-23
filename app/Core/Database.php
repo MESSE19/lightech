@@ -69,6 +69,26 @@ final class Database
         self::$driver = strtolower($driver);
     }
 
+    /** Run work as one unit. Inside another transaction it joins that one. */
+    public static function transaction(callable $work): mixed
+    {
+        $pdo = self::pdo();
+        if ($pdo->inTransaction()) {
+            return $work();
+        }
+        $pdo->beginTransaction();
+        try {
+            $result = $work();
+            $pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public static function driver(): string
     {
         return self::$driver;

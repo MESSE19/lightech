@@ -15,7 +15,7 @@ final class CollectionModel
 
     public static function all(bool $publicOnly = true): array
     {
-        $published = "r.status = 'published' AND r.deleted_at IS NULL";
+        $published = ResourceModel::PUBLIC_SQL;
         $sql = "SELECT c.*,
                     (SELECT COUNT(*) FROM collection_resources cr JOIN resources r ON r.id = cr.resource_id
                      WHERE cr.collection_id = c.id AND $published) AS resource_count

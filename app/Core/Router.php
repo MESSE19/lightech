@@ -39,6 +39,7 @@ final class Router
     public function match(string $method, string $path): ?array
     {
         $method = strtoupper($method);
+        $method = $method === 'HEAD' ? 'GET' : $method; // Uptime checks use HEAD; PHP drops the body.
         foreach ($this->routes as $route) {
             if ($route['method'] !== $method) {
                 continue;

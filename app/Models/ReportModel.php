@@ -31,6 +31,13 @@ final class ReportModel
         return (int)$pdo->lastInsertId();
     }
 
+    public static function find(int $id): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM resource_reports WHERE id = ?');
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
     public static function all(?string $status = null): array
     {
         $pdo = Database::pdo();

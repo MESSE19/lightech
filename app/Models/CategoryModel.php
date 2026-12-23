@@ -14,7 +14,7 @@ final class CategoryModel
         $pdo = Database::pdo();
         $where = $onlyActive ? 'WHERE b.is_active = 1' : '';
         $sql = "SELECT b.*,
-                    (SELECT COUNT(*) FROM resources r WHERE r.board_id = b.id AND r.status = 'published' AND r.deleted_at IS NULL) AS resource_count,
+                    (SELECT COUNT(*) FROM resources r WHERE r.board_id = b.id AND " . ResourceModel::PUBLIC_SQL . ") AS resource_count,
                     (SELECT COUNT(*) FROM educational_levels l WHERE l.board_id = b.id AND l.is_active = 1) AS level_count
                 FROM examination_boards b
                 {$where}
@@ -70,7 +70,7 @@ final class CategoryModel
         }
         $where = $conds ? 'WHERE ' . implode(' AND ', $conds) : '';
         $sql = "SELECT l.*, b.short_name AS board_short_name, b.slug AS board_slug,
-                    (SELECT COUNT(*) FROM resources r WHERE r.level_id = l.id AND r.status = 'published' AND r.deleted_at IS NULL) AS resource_count
+                    (SELECT COUNT(*) FROM resources r WHERE r.level_id = l.id AND " . ResourceModel::PUBLIC_SQL . ") AS resource_count
                 FROM educational_levels l
                 JOIN examination_boards b ON b.id = l.board_id
                 {$where}
@@ -112,7 +112,7 @@ final class CategoryModel
         $pdo = Database::pdo();
         $where = $onlyActive ? 'WHERE s.is_active = 1' : '';
         $sql = "SELECT s.*,
-                    (SELECT COUNT(*) FROM resources r WHERE r.subject_id = s.id AND r.status = 'published' AND r.deleted_at IS NULL) AS resource_count
+                    (SELECT COUNT(*) FROM resources r WHERE r.subject_id = s.id AND " . ResourceModel::PUBLIC_SQL . ") AS resource_count
                 FROM subjects s
                 {$where}
                 ORDER BY s.name ASC";
@@ -182,7 +182,7 @@ final class CategoryModel
         $pdo = Database::pdo();
         $where = $onlyActive ? 'WHERE rt.is_active = 1' : '';
         $sql = "SELECT rt.*,
-                    (SELECT COUNT(*) FROM resources r WHERE r.resource_type_id = rt.id AND r.status = 'published' AND r.deleted_at IS NULL) AS resource_count
+                    (SELECT COUNT(*) FROM resources r WHERE r.resource_type_id = rt.id AND " . ResourceModel::PUBLIC_SQL . ") AS resource_count
                 FROM resource_types rt
                 {$where}
                 ORDER BY rt.sort_order ASC, rt.name ASC";

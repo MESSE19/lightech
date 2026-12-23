@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\CategoryModel;
 use App\Models\CollectionModel;
 use App\Models\GovernanceModel;
@@ -24,6 +26,7 @@ final class AdminResourceController
 {
     public function index(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit|resources.review|resources.publish|resources.delete');
         $filters = [
             'q' => trim((string)$request->query('q', '')),
             'board' => (string)$request->query('board', ''),
@@ -48,6 +51,7 @@ final class AdminResourceController
 
     public function uploadForm(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.upload');
         $mode = $request->path() === '/admin/bulk-upload' ? 'bulk' : 'single';
         Response::html(View::render('admin/upload', [
             'pageTitle' => ($mode === 'bulk' ? 'Bulk upload' : 'Upload') . ' — LightYearTech Library',
@@ -71,6 +75,7 @@ final class AdminResourceController
 
     public function store(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.upload');
         $isBulk = $request->post('upload_mode') === 'bulk';
         $chunked = (array)$request->post('chunked', []);
         $files = array_merge(
@@ -106,8 +111,13 @@ final class AdminResourceController
             $this->uploadFail($request, 'You must confirm distribution rights before publishing materials.', $isBulk);
         }
         $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d));
+        try {
+            $governance = GovernanceModel::review($governance, null, true);
+        } catch (Throwable $e) {
+            $this->uploadFail($request, $e->getMessage(), $isBulk);
+        }
         $heldBack = false;
-        if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
+        if ($status === 'published' && (!AuthService::can('resources.publish') || !GovernanceModel::canPublish($governance['review_status'], $governance['content_basis']))) {
             $status = 'draft';
             $heldBack = true;
         }
@@ -146,6 +156,7 @@ final class AdminResourceController
         $perFileSyllabi = $request->post('item_syllabi', []);
 
         foreach ($files as $idx => $file) {
+            $stored = null;
             try {
                 $tmpPath = (string)($file['tmp_name'] ?? '');
                 if ($tmpPath !== '' && is_file($tmpPath) && !$allowDuplicate) {
@@ -177,6 +188,7 @@ final class AdminResourceController
                 $keywordsRaw = (string)$request->post('keywords', '');
                 $keywords = array_filter(array_map('trim', explode(',', $keywordsRaw)));
 
+                Database::transaction(function () use ($request, $title, $boardId, $levelId, $subjectId, $resolvedTypeId, $perFileSyllabi, $perFileYears, $perFilePapers, $idx, $detected, $rightsConfirmed, $thumbnailFilename, $status, $stored, $keywords, $governance, $collectionIds, $linkedId, $relationType): void {
                 $resourceId = ResourceModel::createWithFile([
                     'title' => $title,
                     'description' => trim((string)$request->post('description', '')),
@@ -207,21 +219,28 @@ final class AdminResourceController
                     ResourceModel::linkRelated($resourceId, $linkedId, $relationType);
                 }
 
-                ActivityLogger::log(AuthService::id(), 'resource_uploaded', 'resource', $resourceId, "Uploaded resource: {$title}", ['filename' => $stored['original_filename']], $request->ip(), $request->userAgent());
+                ActivityLogger::log(AuthService::id(), 'resource_uploaded', 'resource', $resourceId, "Uploaded resource: {$title}", ['filename' => $stored['original_filename'], 'sha256' => $stored['checksum_sha256']], $request->ip(), $request->userAgent());
+                });
                 $createdCount++;
             } catch (Throwable $e) {
+                if ($stored !== null) {
+                    $storage->resourcesDriver()->delete($stored['storage_path']); // Nothing in the database points to it.
+                }
                 $errors[] = ($file['name'] ?? 'File') . ': ' . $e->getMessage();
             } finally {
                 ChunkedUploadService::release($file);
             }
         }
 
+        if ($createdCount === 0 && $thumbnailFilename !== null) {
+            $storage->thumbnailsDriver()->delete($thumbnailFilename);
+        }
         CacheService::flush();
 
         if ($createdCount > 0 && !$errors) {
             $done = $createdCount === 1 ? 'Document uploaded.' : "{$createdCount} documents uploaded.";
             if ($heldBack) {
-                $done .= ' Saved as draft: set the review status to at least "Under review" before publishing.';
+                $done .= ' Saved as a draft. A reviewer must validate it before it is published.';
             }
             if ($compressionNotes) {
                 $done .= ' ' . implode(' ', $compressionNotes);
@@ -242,6 +261,7 @@ final class AdminResourceController
 
     public function uploadChunk(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.upload|resources.edit');
         try {
             $result = ChunkedUploadService::receive(
                 (string)$request->post('upload_id', ''),
@@ -260,6 +280,7 @@ final class AdminResourceController
 
     public function parseFilenameApi(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.upload');
         $filename = trim((string)$request->query('filename', ''));
         $parsed = MetadataExtractor::parseFilename($filename);
         Response::json(['parsed' => $parsed]);
@@ -267,6 +288,7 @@ final class AdminResourceController
 
     public function editForm(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if (!$resource) {
@@ -294,6 +316,7 @@ final class AdminResourceController
 
     public function update(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if (!$resource) {
@@ -307,17 +330,32 @@ final class AdminResourceController
             $this->backToEdit($request, $id);
         }
 
+        if (!in_array($status, ['draft', 'published', 'unpublished'], true)) {
+            $status = (string)$resource['status'];
+        }
+        $chunked = (array)$request->post('chunked', []);
+        $replacing = !empty($chunked['replacement_file']) || (($request->file('replacement_file')['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK);
         $governance = GovernanceModel::fromInput(static fn(string $k, mixed $d = null): mixed => $request->post($k, $d), $resource);
-        if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'])) {
+        try {
+            $governance = GovernanceModel::review($governance, $resource, $replacing);
+        } catch (Throwable $e) {
             $this->releaseChunks($request);
-            Session::flash('error', 'Set the review status to at least "Under review" before publishing. Documents that nobody has checked stay in draft.');
+            Session::flash('error', $e->getMessage());
+            $this->backToEdit($request, $id);
+        }
+        if (!AuthService::can('resources.publish')) {
+            // An editor cannot change what is public, and a replaced file waits for someone who can publish it.
+            $status = $replacing && $resource['status'] === 'published' ? 'unpublished' : (string)$resource['status'];
+        }
+        if ($status === 'published' && !GovernanceModel::canPublish($governance['review_status'], $governance['content_basis'])) {
+            $this->releaseChunks($request);
+            Session::flash('error', 'A reviewer must validate this document before it can be published.');
             $this->backToEdit($request, $id);
         }
 
         $storage = new StorageService();
         $newFileMeta = null;
         $compressionNote = '';
-        $chunked = (array)$request->post('chunked', []);
         $replacementFile = ChunkedUploadService::collect($chunked['replacement_file'] ?? [], (int)AuthService::id())[0]
             ?? $request->file('replacement_file');
         if ($replacementFile && ($replacementFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
@@ -343,6 +381,9 @@ final class AdminResourceController
             try {
                 $thumbnailPath = $storage->storeThumbnailUpload($thumbFile);
             } catch (Throwable $e) {
+                if ($newFileMeta !== null) {
+                    $storage->resourcesDriver()->delete($newFileMeta['storage_path']);
+                }
                 Session::flash('error', 'Thumbnail error: ' . $e->getMessage());
                 $this->backToEdit($request, $id);
             }
@@ -350,6 +391,8 @@ final class AdminResourceController
 
         $keywords = array_filter(array_map('trim', explode(',', (string)$request->post('keywords', ''))));
 
+        try {
+        Database::transaction(function () use ($id, $request, $resource, $rightsConfirmed, $thumbnailPath, $status, $keywords, $newFileMeta, $governance, $staleAutoCover): void {
         ResourceModel::update($id, [
             'title' => trim((string)$request->post('title', $resource['title'])),
             'description' => trim((string)$request->post('description', '')),
@@ -384,7 +427,6 @@ final class AdminResourceController
 
         if ($staleAutoCover && $thumbnailPath === $resource['thumbnail_path']) {
             ResourceModel::setThumbnail($id, null);
-            $storage->thumbnailsDriver()->delete((string)$resource['thumbnail_path']);
         }
 
         $linkedId = (int)$request->post('related_resource_id', 0);
@@ -392,26 +434,50 @@ final class AdminResourceController
             ResourceModel::linkRelated($id, $linkedId, (string)$request->post('relation_type', 'companion'));
         }
 
+        ActivityLogger::log(AuthService::id(), 'resource_updated', 'resource', $id, 'Updated document: ' . trim((string)$request->post('title', '')), [
+            'review' => [$resource['review_status'], $governance['review_status']], 'status' => [$resource['status'], $status],
+            'basis' => [$resource['content_basis'], $governance['content_basis']], 'file_replaced' => $newFileMeta['checksum_sha256'] ?? false,
+        ], $request->ip(), $request->userAgent());
+        });
+        } catch (Throwable $e) {
+            error_log('Document update failed: ' . $e->getMessage());
+            if ($newFileMeta !== null) {
+                $storage->resourcesDriver()->delete($newFileMeta['storage_path']);
+            }
+            if ($thumbnailPath && $thumbnailPath !== $resource['thumbnail_path']) {
+                $storage->thumbnailsDriver()->delete((string)$thumbnailPath);
+            }
+            Session::flash('error', 'The document could not be saved. Nothing was changed.');
+            $this->backToEdit($request, $id);
+        }
+        $oldCover = (string)$resource['thumbnail_path'];
+        if ($oldCover !== '' && !ResourceModel::thumbnailInUse($oldCover)) {
+            $storage->thumbnailsDriver()->delete($oldCover);
+        }
         CacheService::flush();
-        ActivityLogger::log(AuthService::id(), 'resource_updated', 'resource', $id, 'Updated resource metadata: ' . trim((string)$request->post('title', '')), [], $request->ip(), $request->userAgent());
         Session::flash('success', trim('Document saved. ' . $compressionNote));
         $this->backToEdit($request, $id);
     }
 
     public function toggleStatus(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.publish');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if (!$resource) {
             Response::redirect(url('/admin/resources'));
         }
         $target = (string)$request->post('status', $resource['status'] === 'published' ? 'unpublished' : 'published');
+        if (!in_array($target, ['draft', 'published', 'unpublished'], true) || !empty($resource['deleted_at'])) {
+            Session::flash('error', 'That status cannot be set.');
+            Response::redirect(url('/admin/resources'));
+        }
         if ($target === 'published' && empty($resource['rights_confirmed'])) {
             Session::flash('error', 'Confirm the distribution rights on the document before publishing it.');
             Response::redirect(url('/admin/resources'));
         }
-        if ($target === 'published' && !GovernanceModel::canPublish($resource['review_status'] ?? 'unreviewed')) {
-            Session::flash('error', '"' . $resource['title'] . '" has not been submitted for review. Edit it and set the review status to at least "Under review" first.');
+        if ($target === 'published' && !GovernanceModel::canPublish($resource['review_status'] ?? 'unreviewed', $resource['content_basis'] ?? null)) {
+            Session::flash('error', '"' . $resource['title'] . '" must be validated by a reviewer before it can be published.');
             Response::redirect(url('/admin/resources'));
         }
         ResourceModel::setStatus($id, $target);
@@ -423,6 +489,7 @@ final class AdminResourceController
 
     public function delete(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.delete');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if ($resource) {
@@ -436,6 +503,7 @@ final class AdminResourceController
 
     public function restore(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.restore');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if ($resource) {
@@ -449,6 +517,7 @@ final class AdminResourceController
 
     public function unlinkRelated(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit');
         $id = (int)($params['id'] ?? 0);
         $relatedId = (int)($params['relatedId'] ?? 0);
         ResourceModel::unlinkRelated($id, $relatedId);
@@ -459,19 +528,30 @@ final class AdminResourceController
 
     public function purge(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.purge');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if ($resource) {
-            $paths = ResourceModel::purge($id);
+            $versions = array_map(static fn(array $v): array => [$v['version_label'], $v['change_notes'], $v['created_at']], GovernanceModel::versions($id));
+            try {
+                $paths = Database::transaction(function () use ($id, $resource, $versions, $request): array {
+                    $paths = ResourceModel::purge($id);
+                    ActivityLogger::log(AuthService::id(), 'resource_purged', 'resource', $id, "Permanently deleted resource: {$resource['title']}",
+                        ['uuid' => $resource['uuid'], 'sha256' => $resource['checksum_sha256'], 'versions' => $versions], $request->ip(), $request->userAgent());
+                    return $paths;
+                });
+            } catch (Throwable $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect(url('/admin/resources?trashed=1'));
+            }
             $storage = new StorageService();
             foreach ($paths['files'] as $rel) {
                 $storage->resourcesDriver()->delete($rel);
             }
-            if (!empty($paths['thumbnail'])) {
+            if (!empty($paths['thumbnail']) && !ResourceModel::thumbnailInUse($paths['thumbnail'])) {
                 $storage->thumbnailsDriver()->delete($paths['thumbnail']);
             }
             CacheService::flush();
-            ActivityLogger::log(AuthService::id(), 'resource_purged', 'resource', $id, "Permanently deleted resource: {$resource['title']}", [], $request->ip(), $request->userAgent());
             Session::flash('success', 'Resource permanently deleted.');
         }
         Response::redirect(url('/admin/resources?trashed=1'));
@@ -479,6 +559,7 @@ final class AdminResourceController
 
     public function sourceFile(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit|resources.review');
         $resource = ResourceModel::findById((int)($params['id'] ?? 0));
         if (!$resource || empty($resource['storage_path'])) {
             Response::text('Not found', 404);
@@ -496,6 +577,7 @@ final class AdminResourceController
 
     public function saveCover(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'resources.edit');
         $id = (int)($params['id'] ?? 0);
         $resource = ResourceModel::findById($id);
         if (!$resource) {
@@ -521,7 +603,7 @@ final class AdminResourceController
         }
 
         ResourceModel::setThumbnail($id, $filename);
-        if (!empty($current)) {
+        if (!empty($current) && !ResourceModel::thumbnailInUse((string)$current)) {
             $storage->thumbnailsDriver()->delete((string)$current);
         }
         CacheService::flush();

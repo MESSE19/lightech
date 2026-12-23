@@ -176,7 +176,7 @@ final class ApiController
         $limit = 500;
 
         $pdo = Database::pdo();
-        $stmt = $pdo->prepare("SELECT id FROM resources WHERE status = 'published' AND deleted_at IS NULL AND updated_at >= ? ORDER BY updated_at ASC, id ASC LIMIT " . ($limit + 1));
+        $stmt = $pdo->prepare("SELECT id FROM resources r WHERE " . ResourceModel::PUBLIC_SQL . " AND updated_at >= ? ORDER BY updated_at ASC, id ASC LIMIT " . ($limit + 1));
         $stmt->execute([$since]);
         $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         $truncated = count($ids) > $limit;
@@ -188,7 +188,7 @@ final class ApiController
             $updated = array_map(fn(array $r): array => $this->present($request, $key, $r), $found['items']);
         }
 
-        $stmt = $pdo->prepare("SELECT uuid, updated_at FROM resources WHERE published_at IS NOT NULL AND (status <> 'published' OR deleted_at IS NOT NULL) AND updated_at >= ? ORDER BY updated_at ASC LIMIT 1000");
+        $stmt = $pdo->prepare("SELECT uuid, updated_at FROM resources r WHERE published_at IS NOT NULL AND NOT (" . ResourceModel::PUBLIC_SQL . ") AND updated_at >= ? ORDER BY updated_at ASC LIMIT 1000");
         $stmt->execute([$since]);
         $removed = array_map(static fn(array $r): array => ['id' => $r['uuid'], 'removed_at' => self::iso($r['updated_at'])], $stmt->fetchAll(PDO::FETCH_ASSOC));
 
@@ -348,6 +348,7 @@ final class ApiController
                 'reviewed_by' => ($r['reviewed_by'] ?? '') ?: null,
                 'last_reviewed_at' => ($r['last_reviewed_at'] ?? '') ?: null,
             ],
+            'origin' => GovernanceModel::origin($r),
             'license' => $r['license_type'] ?: null,
             'file' => $ext === '' ? null : [
                 'name' => $r['original_filename'] ?? null,

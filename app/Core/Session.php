@@ -13,8 +13,7 @@ final class Session
 
         $name = (string)($config['session_name'] ?? 'LYT_LIB_SESS');
         $lifetime = (int)($config['session_lifetime'] ?? 7200);
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+        $isHttps = Request::secure($_SERVER);
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');

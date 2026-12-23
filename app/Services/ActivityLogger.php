@@ -30,11 +30,15 @@ final class ActivityLogger
                 $entityId,
                 mb_substr($description, 0, 500),
                 $metadata ? json_encode($metadata, JSON_UNESCAPED_UNICODE) : null,
-                $ip ?: ($_SERVER['REMOTE_ADDR'] ?? null),
+                $ip ?: (new \App\Core\Request())->ip(),
                 mb_substr($userAgent ?: ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
                 date('Y-m-d H:i:s'),
             ]);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            error_log('Activity log could not be written for ' . $action . ': ' . $e->getMessage());
+            if (Database::pdo()->inTransaction()) {
+                throw $e; // A change that must be logged is undone when the log fails.
+            }
         }
     }
 }

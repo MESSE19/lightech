@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\CategoryModel;
 use App\Services\ActivityLogger;
 use App\Services\AuthService;
@@ -17,6 +18,7 @@ final class AdminCategoryController
 {
     public function boards(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         Response::html(View::render('admin/categories_boards', [
             'pageTitle' => 'Exam boards — LightYearTech Library',
             'adminUser' => AuthService::user(),
@@ -28,6 +30,7 @@ final class AdminCategoryController
 
     public function saveBoard(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = $request->post('id') ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
         $shortName = trim((string)$request->post('short_name', ''));
@@ -51,6 +54,7 @@ final class AdminCategoryController
 
     public function deleteBoard(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)($params['id'] ?? 0);
         try {
             CategoryModel::deleteBoard($id);
@@ -65,6 +69,7 @@ final class AdminCategoryController
 
     public function levels(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         Response::html(View::render('admin/categories_levels', [
             'pageTitle' => 'Levels — LightYearTech Library',
             'adminUser' => AuthService::user(),
@@ -77,6 +82,7 @@ final class AdminCategoryController
 
     public function saveLevel(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = $request->post('id') ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
         $boardId = (int)$request->post('board_id', 0);
@@ -101,6 +107,7 @@ final class AdminCategoryController
 
     public function deleteLevel(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)($params['id'] ?? 0);
         try {
             CategoryModel::deleteLevel($id);
@@ -114,6 +121,7 @@ final class AdminCategoryController
 
     public function subjects(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $subjects = CategoryModel::subjects(false);
         foreach ($subjects as &$s) {
             $s['level_ids'] = CategoryModel::subjectLevelIds((int)$s['id']);
@@ -132,6 +140,7 @@ final class AdminCategoryController
 
     public function saveSubject(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = $request->post('id') ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
         if ($name === '') {
@@ -156,6 +165,7 @@ final class AdminCategoryController
 
     public function deleteSubject(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)($params['id'] ?? 0);
         try {
             CategoryModel::deleteSubject($id);
@@ -169,6 +179,7 @@ final class AdminCategoryController
 
     public function resourceTypes(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         Response::html(View::render('admin/categories_types', [
             'pageTitle' => 'Document types — LightYearTech Library',
             'adminUser' => AuthService::user(),
@@ -180,6 +191,7 @@ final class AdminCategoryController
 
     public function saveResourceType(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = $request->post('id') ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
         if ($name === '') {
@@ -202,6 +214,7 @@ final class AdminCategoryController
 
     public function deleteResourceType(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)($params['id'] ?? 0);
         try {
             CategoryModel::deleteResourceType($id);

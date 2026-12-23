@@ -44,6 +44,14 @@ final class MigrationService
         self::runPending($pdo, $driver);
     }
 
+    /** Migrations that have not been applied. */
+    public static function pending(PDO $pdo): array
+    {
+        $names = array_map(static fn(string $f): string => basename($f, '.php'), glob(BASE_PATH . '/database/migrations/*.php') ?: []);
+        sort($names);
+        return array_values(array_diff($names, $pdo->query('SELECT migration FROM migrations')->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
     public static function runPending(PDO $pdo, string $driver): array
     {
         $pdo->exec($driver === 'sqlite'

@@ -29,7 +29,7 @@ final class Seeder
             [
                 'name' => 'content_admin',
                 'display_name' => 'Content Administrator',
-                'permissions' => ['resources.manage', 'categories.manage', 'requests.manage', 'reports.manage', 'analytics.view'],
+                'permissions' => ['resources.upload', 'resources.edit', 'resources.review', 'resources.approve', 'resources.publish', 'resources.delete', 'resources.restore', 'categories.manage', 'requests.manage', 'reports.manage', 'analytics.view'],
             ],
             [
                 'name' => 'moderator',

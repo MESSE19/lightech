@@ -9,25 +9,27 @@ $v = static fn(string $k, string $d = ''): string => (string)($r[$k] ?? $d);
 ?>
 <fieldset class="gov-fieldset">
   <legend>Provenance and review</legend>
-  <p class="form-hint" style="margin:-4px 0 14px;">Shown to every visitor on the document page. A document can only be published once it is at least <strong>Under review</strong>.</p>
+  <p class="form-hint" style="margin:-4px 0 14px;">Shown to every visitor on the document page. The public sees a document only once it is <strong>Validated</strong>, <strong>Officially approved by the school</strong>, or marked as an official requirement with its source.</p>
 
   <div class="grid-3">
     <div class="form-group">
       <label class="form-label" for="g-review">Review status</label>
       <select id="g-review" name="review_status" class="form-control">
-        <?php foreach (GovernanceModel::REVIEW_STATUSES as $key => $label): ?>
+        <?php foreach (GovernanceModel::REVIEW_STATUSES as $key => $label):
+          $need = ['validated' => 'resources.review', 'approved' => 'resources.approve'][$key] ?? null;
+          if ($need && $v('review_status') !== $key && !\App\Services\AuthService::can($need)) continue; ?>
           <option value="<?= e($key) ?>" <?= $v('review_status', 'unreviewed') === $key ? 'selected' : '' ?>><?= e($label) ?></option>
         <?php endforeach; ?>
       </select>
     </div>
     <div class="form-group">
-      <label class="form-label" for="g-reviewer">Reviewed by <span class="opt">(name and role)</span></label>
-      <input id="g-reviewer" type="text" name="reviewed_by" class="form-control" value="<?= e($v('reviewed_by')) ?>" placeholder="e.g. T. Moyo, Head of English">
+      <span class="form-label">Reviewed by</span>
+      <p><?= e($v('reviewed_by') ?: 'Nobody yet') ?></p>
+      <div class="form-hint">Filled with the name of the person who validates or approves it.</div>
     </div>
     <div class="form-group">
-      <label class="form-label" for="g-reviewed-at">Last reviewed</label>
-      <input id="g-reviewed-at" type="date" name="last_reviewed_at" class="form-control" value="<?= e($v('last_reviewed_at')) ?>">
-      <div class="form-hint">Filled with today’s date when set to Validated or Approved.</div>
+      <span class="form-label">Last reviewed</span>
+      <p><?= e($v('last_reviewed_at') ?: 'Not reviewed') ?></p>
     </div>
   </div>
 
@@ -72,7 +74,7 @@ $v = static fn(string $k, string $d = ''): string => (string)($r[$k] ?? $d);
       <textarea id="g-evidence" name="evidence_notes" rows="2" class="form-control" placeholder="e.g. Piloted with two Form 3 classes in Term 2, 2026."><?= e($v('evidence_notes')) ?></textarea>
     </div>
     <div class="form-group">
-      <label class="form-label" for="g-sources">Sources and references <span class="opt">(optional)</span></label>
+      <label class="form-label" for="g-sources">Sources and references <span class="opt">(needed for an official requirement)</span></label>
       <textarea id="g-sources" name="source_references" rows="2" class="form-control" placeholder="One per line"><?= e($v('source_references')) ?></textarea>
     </div>
   </div>

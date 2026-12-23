@@ -184,7 +184,7 @@
         <label class="form-label" for="up-status">Publication status</label>
         <select id="up-status" name="status" class="form-control">
           <option value="draft">Save as draft</option>
-          <option value="published">Publish (needs review status “Under review” or higher)</option>
+          <option value="published">Publish (needs a completed review)</option>
           <option value="unpublished">Save unpublished</option>
         </select>
       </div>

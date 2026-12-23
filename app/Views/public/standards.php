@@ -16,7 +16,7 @@
         <li><span class="review-badge review-<?= e($key) ?>"><?= e($label) ?></span> <span><?= e(GovernanceModel::REVIEW_HELP[$key]) ?></span></li>
       <?php endforeach; ?>
     </ul>
-    <p>Documents are only published once they have at least been submitted for review. Anything marked <em>Under review</em> may still change.</p>
+    <p>The public can see a document only after a reviewer has validated it, or when it is an official document with its source named. School marking guides are always labelled as school material.</p>
 
     <h2>What the document is based on</h2>
     <ul class="status-list">

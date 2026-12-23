@@ -64,6 +64,9 @@ $jsonLd = [
           <?php if (!empty($resource['last_reviewed_at'])): ?><span class="badge badge-outline">Reviewed <?= e(Format::date($resource['last_reviewed_at'])) ?></span><?php endif; ?>
         </div>
         <p class="lede"><?= e($resource['subject_name']) ?> · <?= e($resource['level_name']) ?><?= !empty($resource['exam_year']) ? ' · ' . e($resource['exam_year']) : '' ?></p>
+        <?php if (($resource['content_basis'] ?? '') !== 'official'): ?>
+          <p class="alert alert-warning" role="note"><strong><?= e(GovernanceModel::origin($resource)) ?>.</strong> Prepared for <?= e($resource['board_short_name']) ?> learners. It was not issued or approved by <?= e($resource['board_short_name']) ?>.</p>
+        <?php endif; ?>
         <?php if (!empty($resource['description'])): ?>
           <p style="margin:12px 0 0;"><?= nl2br(e($resource['description'])) ?></p>
         <?php endif; ?>

@@ -18,8 +18,10 @@ $page = (int)$results['page'];
       <a href="<?= e(url('/admin/resources')) ?>" class="btn btn-outline btn-sm"><?= icon('chevron-left', 15) ?> Back to documents</a>
     <?php else: ?>
       <a href="<?= e(url('/admin/resources?trashed=1')) ?>" class="btn btn-ghost btn-sm"><?= icon('trash-2', 15) ?> Trash</a>
+      <?php if (\App\Services\AuthService::can('resources.upload')): ?>
       <a href="<?= e(url('/admin/bulk-upload')) ?>" class="btn btn-outline btn-sm"><?= icon('file-plus', 15) ?> Bulk upload</a>
       <a href="<?= e(url('/admin/upload')) ?>" class="btn btn-primary btn-sm"><?= icon('plus', 15) ?> Upload</a>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
 </div>
@@ -84,7 +86,7 @@ $page = (int)$results['page'];
             </td>
             <td><?= e($r['board_short_name']) ?><div class="small muted"><?= e($r['level_name']) ?></div></td>
             <td><?= e($r['subject_name']) ?><div class="small muted"><?= e($r['type_name']) ?></div></td>
-            <td><span class="badge <?= $statusClass ?>"><?= e($r['status']) ?></span></td>
+            <td><span class="badge <?= $statusClass ?>"><?= e($r['status']) ?></span><div class="small muted"><?= e(\App\Models\GovernanceModel::reviewLabel($r['review_status'] ?? null)) ?><?= $r['status'] === 'published' && !\App\Models\GovernanceModel::canPublish($r['review_status'] ?? null, $r['content_basis'] ?? null) ? '. Hidden from the public until reviewed' : '' ?></div></td>
             <td style="text-align:right;font-variant-numeric:tabular-nums;"><?= number_format((int)$r['download_count']) ?></td>
             <td>
               <div class="row-actions">
@@ -93,24 +95,30 @@ $page = (int)$results['page'];
                     <a href="<?= e(url('/resource/' . $r['slug'])) ?>" target="_blank" rel="noopener" class="icon-btn" style="width:32px;height:32px;" aria-label="View on site" title="View on site"><?= icon('eye', 15) ?></a>
                   <?php endif; ?>
                   <a href="<?= e(url('/admin/resources/' . $r['id'] . '/edit')) ?>" class="btn btn-sm btn-outline">Edit</a>
+                  <?php if (\App\Services\AuthService::can('resources.publish')): ?>
                   <form action="<?= e(url('/admin/resources/' . $r['id'] . '/status')) ?>" method="post">
                     <?= csrf_field() ?>
                     <input type="hidden" name="status" value="<?= $r['status'] === 'published' ? 'unpublished' : 'published' ?>">
                     <button type="submit" class="btn btn-sm btn-secondary"><?= $r['status'] === 'published' ? 'Unpublish' : 'Publish' ?></button>
                   </form>
+                  <?php endif; if (\App\Services\AuthService::can('resources.delete')): ?>
                   <form action="<?= e(url('/admin/resources/' . $r['id'] . '/delete')) ?>" method="post" data-confirm="Move “<?= e($r['title']) ?>” to the trash?">
                     <?= csrf_field() ?>
                     <button type="submit" class="icon-btn" style="width:32px;height:32px;color:var(--danger);" aria-label="Move to trash" title="Move to trash"><?= icon('trash-2', 15) ?></button>
                   </form>
+                  <?php endif; ?>
                 <?php else: ?>
+                  <?php if (\App\Services\AuthService::can('resources.restore')): ?>
                   <form action="<?= e(url('/admin/resources/' . $r['id'] . '/restore')) ?>" method="post">
                     <?= csrf_field() ?>
                     <button type="submit" class="btn btn-sm btn-secondary">Restore</button>
                   </form>
+                  <?php endif; if (\App\Services\AuthService::can('resources.purge')): ?>
                   <form action="<?= e(url('/admin/resources/' . $r['id'] . '/purge')) ?>" method="post" data-confirm="Permanently delete “<?= e($r['title']) ?>” and its file? This cannot be undone.">
                     <?= csrf_field() ?>
                     <button type="submit" class="btn btn-sm btn-danger">Delete forever</button>
                   </form>
+                  <?php endif; ?>
                 <?php endif; ?>
               </div>
             </td>

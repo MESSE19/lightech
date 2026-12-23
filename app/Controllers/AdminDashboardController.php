@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\AdminModel;
 use App\Models\DownloadModel;
 use App\Models\ResourceModel;
@@ -41,6 +42,7 @@ final class AdminDashboardController
 
     public function analytics(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'analytics.view');
         $metrics = DownloadModel::dashboardMetrics();
         $trend30 = DownloadModel::dailyTrend(30);
         $topSubjects = DownloadModel::topSubjects(12);
@@ -62,6 +64,7 @@ final class AdminDashboardController
 
     public function logs(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         $logs = AdminModel::activityLogs(150);
         Response::html(View::render('admin/logs', [
             'pageTitle' => 'Activity log — LightYearTech Library',

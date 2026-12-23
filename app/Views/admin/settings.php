@@ -60,6 +60,10 @@
         <input type="number" name="resources_per_page" min="6" max="48" class="form-control" value="<?= e($settings['resources_per_page'] ?? '12') ?>">
       </div>
       <div class="form-group">
+        <label class="form-label" for="set-retention">Days in the trash before permanent deletion</label>
+        <input id="set-retention" type="number" name="trash_retention_days" min="7" max="3650" class="form-control" value="<?= e($settings['trash_retention_days'] ?? '30') ?>">
+      </div>
+      <div class="form-group">
         <label class="form-label">Allowed Extensions</label>
         <input type="text" name="allowed_extensions" class="form-control" value="<?= e($settings['allowed_extensions'] ?? '') ?>">
       </div>

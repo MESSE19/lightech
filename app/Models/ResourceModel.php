@@ -9,10 +9,14 @@ use PDO;
 
 final class ResourceModel
 {
+    /** What visitors may see: published, and either reviewed by the school or an official document with its source. */
+    public const PUBLIC_SQL = "r.status = 'published' AND r.deleted_at IS NULL
+        AND (r.review_status IN ('validated', 'approved') OR COALESCE(r.content_basis, '') = 'official')";
+
     public static function publicStats(): array
     {
         $pdo = Database::pdo();
-        $resources = (int)$pdo->query("SELECT COUNT(*) FROM resources WHERE status = 'published' AND deleted_at IS NULL")->fetchColumn();
+        $resources = (int)$pdo->query("SELECT COUNT(*) FROM resources r WHERE " . self::PUBLIC_SQL . "")->fetchColumn();
         $subjects = (int)$pdo->query('SELECT COUNT(*) FROM subjects WHERE is_active = 1')->fetchColumn();
         $boards = (int)$pdo->query('SELECT COUNT(*) FROM examination_boards WHERE is_active = 1')->fetchColumn();
         $downloads = (int)$pdo->query("SELECT COALESCE(SUM(download_count), 0) FROM resources WHERE deleted_at IS NULL")->fetchColumn();
@@ -52,7 +56,7 @@ final class ResourceModel
         }
 
         if ($publicOnly) {
-            $where[] = "r.status = 'published'";
+            $where[] = self::PUBLIC_SQL;
         } elseif (!empty($filters['status']) && in_array($filters['status'], ['draft', 'published', 'unpublished'], true)) {
             $where[] = 'r.status = ?';
             $params[] = $filters['status'];
@@ -264,7 +268,7 @@ final class ResourceModel
              JOIN examination_boards b ON b.id = r.board_id
              JOIN subjects s ON s.id = r.subject_id
              JOIN resource_types rt ON rt.id = r.resource_type_id
-             WHERE r.status = 'published' AND r.deleted_at IS NULL
+             WHERE " . self::PUBLIC_SQL . "
                AND (r.title LIKE ? OR COALESCE(r.syllabus_code, '') LIKE ? OR s.name LIKE ?)
              ORDER BY r.download_count DESC, r.created_at DESC
              LIMIT ?"
@@ -276,7 +280,7 @@ final class ResourceModel
     public static function findBySlug(string $slug, bool $publicOnly = true): ?array
     {
         $pdo = Database::pdo();
-        $extra = $publicOnly ? "AND r.status = 'published' AND r.deleted_at IS NULL" : '';
+        $extra = $publicOnly ? 'AND ' . self::PUBLIC_SQL : '';
         $stmt = $pdo->prepare(
             "SELECT r.*,
                     b.name AS board_name, b.short_name AS board_short_name, b.slug AS board_slug,
@@ -301,7 +305,7 @@ final class ResourceModel
     public static function findByUuid(string $uuid, bool $publicOnly = true): ?array
     {
         $pdo = Database::pdo();
-        $extra = $publicOnly ? "AND r.status = 'published' AND r.deleted_at IS NULL" : '';
+        $extra = $publicOnly ? 'AND ' . self::PUBLIC_SQL : '';
         $stmt = $pdo->prepare(
             "SELECT r.*,
                     b.short_name AS board_short_name, s.name AS subject_name,
@@ -358,8 +362,7 @@ final class ResourceModel
         }
         $publishedAt = $status === 'published' ? date('Y-m-d H:i:s') : null;
 
-        $pdo->beginTransaction();
-        try {
+        return Database::transaction(static function () use ($pdo, $data, $fileMeta, $keywords, $uuid, $slug, $status, $publishedAt): int {
             $stmt = $pdo->prepare(
                 'INSERT INTO resources (
                     uuid, title, slug, description, board_id, level_id, subject_id, resource_type_id,
@@ -417,14 +420,8 @@ final class ResourceModel
             ]);
 
             self::syncKeywords($resourceId, $keywords);
-            $pdo->commit();
             return $resourceId;
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
-        }
+        });
     }
 
     public static function update(int $id, array $data, array $keywords = [], ?array $newFileMeta = null): void
@@ -559,7 +556,7 @@ final class ResourceModel
              JOIN resources r ON r.id = rr.related_resource_id
              JOIN resource_types rt ON rt.id = r.resource_type_id
              LEFT JOIN resource_files rf ON rf.resource_id = r.id AND rf.is_primary = 1
-             WHERE rr.resource_id = ? AND r.status = 'published' AND r.deleted_at IS NULL
+             WHERE rr.resource_id = ? AND " . self::PUBLIC_SQL . "
              ORDER BY r.title ASC"
         );
         $stmt->execute([$resourceId]);
@@ -577,7 +574,7 @@ final class ResourceModel
              JOIN subjects s ON s.id = r.subject_id
              JOIN resource_types rt ON rt.id = r.resource_type_id
              LEFT JOIN resource_files rf ON rf.resource_id = r.id AND rf.is_primary = 1
-             WHERE r.status = 'published' AND r.deleted_at IS NULL
+             WHERE " . self::PUBLIC_SQL . "
                AND r.id != ? AND r.subject_id = ?
              ORDER BY (r.board_id = ?) DESC, r.download_count DESC
              LIMIT ?"
@@ -625,6 +622,19 @@ final class ResourceModel
     public static function purge(int $id): array
     {
         $pdo = Database::pdo();
+        $row = self::findById($id);
+        $days = max(0, (int)\App\Services\SettingsService::get('trash_retention_days', '30'));
+        if (!$row || empty($row['deleted_at'])) {
+            throw new \RuntimeException('Move the document to the trash first.');
+        }
+        if (strtotime((string)$row['deleted_at']) > time() - $days * 86400) {
+            throw new \RuntimeException("Documents stay in the trash for {$days} days before they can be deleted forever.");
+        }
+        $open = $pdo->prepare("SELECT COUNT(*) FROM resource_reports WHERE resource_id = ? AND status IN ('open', 'investigating')");
+        $open->execute([$id]);
+        if ((int)$open->fetchColumn() > 0) {
+            throw new \RuntimeException('Close the open reports about this document first.');
+        }
         $resStmt = $pdo->prepare('SELECT thumbnail_path FROM resources WHERE id = ?');
         $resStmt->execute([$id]);
         $thumb = $resStmt->fetchColumn() ?: null;
@@ -649,6 +659,14 @@ final class ResourceModel
         $stmt->execute([$path, date('Y-m-d H:i:s'), $id]);
     }
 
+    /** Bulk uploads can share one cover, so check before deleting it. */
+    public static function thumbnailInUse(string $path): bool
+    {
+        $stmt = Database::pdo()->prepare('SELECT COUNT(*) FROM resources WHERE thumbnail_path = ?');
+        $stmt->execute([$path]);
+        return (int)$stmt->fetchColumn() > 0;
+    }
+
     public static function hasAutoCover(?string $thumbnailPath): bool
     {
         return is_string($thumbnailPath) && str_starts_with($thumbnailPath, self::AUTO_COVER_PREFIX);
@@ -663,11 +681,11 @@ final class ResourceModel
     public static function distinctFilterValues(): array
     {
         $pdo = Database::pdo();
-        $years = $pdo->query("SELECT DISTINCT exam_year FROM resources WHERE status = 'published' AND deleted_at IS NULL AND exam_year IS NOT NULL ORDER BY exam_year DESC")->fetchAll(PDO::FETCH_COLUMN);
-        $sessions = $pdo->query("SELECT DISTINCT exam_session FROM resources WHERE status = 'published' AND deleted_at IS NULL AND exam_session IS NOT NULL AND exam_session != '' ORDER BY exam_session ASC")->fetchAll(PDO::FETCH_COLUMN);
-        $papers = $pdo->query("SELECT DISTINCT paper_number FROM resources WHERE status = 'published' AND deleted_at IS NULL AND paper_number IS NOT NULL AND paper_number != '' ORDER BY paper_number ASC")->fetchAll(PDO::FETCH_COLUMN);
-        $languages = $pdo->query("SELECT DISTINCT language FROM resources WHERE status = 'published' AND deleted_at IS NULL AND language IS NOT NULL ORDER BY language ASC")->fetchAll(PDO::FETCH_COLUMN);
-        $formats = $pdo->query("SELECT DISTINCT LOWER(rf.file_extension) FROM resource_files rf JOIN resources r ON r.id = rf.resource_id WHERE r.status = 'published' AND r.deleted_at IS NULL AND rf.is_primary = 1 ORDER BY 1 ASC")->fetchAll(PDO::FETCH_COLUMN);
+        $years = $pdo->query("SELECT DISTINCT exam_year FROM resources r WHERE " . self::PUBLIC_SQL . " AND exam_year IS NOT NULL ORDER BY exam_year DESC")->fetchAll(PDO::FETCH_COLUMN);
+        $sessions = $pdo->query("SELECT DISTINCT exam_session FROM resources r WHERE " . self::PUBLIC_SQL . " AND exam_session IS NOT NULL AND exam_session != '' ORDER BY exam_session ASC")->fetchAll(PDO::FETCH_COLUMN);
+        $papers = $pdo->query("SELECT DISTINCT paper_number FROM resources r WHERE " . self::PUBLIC_SQL . " AND paper_number IS NOT NULL AND paper_number != '' ORDER BY paper_number ASC")->fetchAll(PDO::FETCH_COLUMN);
+        $languages = $pdo->query("SELECT DISTINCT language FROM resources r WHERE " . self::PUBLIC_SQL . " AND language IS NOT NULL ORDER BY language ASC")->fetchAll(PDO::FETCH_COLUMN);
+        $formats = $pdo->query("SELECT DISTINCT LOWER(rf.file_extension) FROM resource_files rf JOIN resources r ON r.id = rf.resource_id WHERE " . self::PUBLIC_SQL . " AND rf.is_primary = 1 ORDER BY 1 ASC")->fetchAll(PDO::FETCH_COLUMN);
 
         return compact('years', 'sessions', 'papers', 'languages', 'formats');
     }
@@ -675,7 +693,7 @@ final class ResourceModel
     public static function allForSitemap(): array
     {
         return Database::pdo()->query(
-            "SELECT slug, updated_at FROM resources WHERE status = 'published' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 5000"
+            "SELECT slug, updated_at FROM resources r WHERE " . self::PUBLIC_SQL . " ORDER BY updated_at DESC LIMIT 5000"
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 

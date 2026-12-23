@@ -11,6 +11,7 @@ use App\Models\DownloadModel;
 use App\Models\ReportModel;
 use App\Models\ResourceModel;
 use App\Services\CacheService;
+use App\Services\FormGuard;
 use App\Services\StorageService;
 use Throwable;
 
@@ -67,11 +68,13 @@ final class ResourceController
             Response::redirect(url('/resource/' . $slug));
         }
 
+        $email = trim((string)$request->post('reporter_email', ''));
+        FormGuard::check($request, 'report');
         ReportModel::create((int)$resource['id'], [
-            'reporter_name' => trim((string)$request->post('reporter_name', '')),
-            'reporter_email' => trim((string)$request->post('reporter_email', '')),
+            'reporter_name' => mb_substr(trim((string)$request->post('reporter_name', '')), 0, 120),
+            'reporter_email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '',
             'reason' => $reason,
-            'details' => $details,
+            'details' => mb_substr($details, 0, 5000),
         ], $request->ip());
 
         Session::flash('success', 'Thanks. Your report has been sent to the library team.');

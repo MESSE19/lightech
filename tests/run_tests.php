@@ -252,6 +252,8 @@ $msId = ResourceModel::createWithFile([
     'status' => 'published',
     'uploaded_by' => $superId,
 ], $msMeta);
+assertSame(0, ResourceModel::search([], true)['total'], 'Published documents nobody has reviewed stay hidden from the public');
+$pdo->exec("UPDATE resources SET content_basis = 'official', source_references = 'Cambridge International, 0580 June 2023'");
 ResourceModel::linkRelated($draftId, $msId, 'marking_scheme');
 $linked = ResourceModel::linkedResources($draftId);
 assertSame(1, count($linked), 'Companion marking scheme linked to question paper');
@@ -555,8 +557,12 @@ try {
     }
     assertSame(429, end($codes), 'Per-key rate limit answers 429');
     assertSame(200, httpReq($base . '/api/docs')['status'], 'API reference page is public');
-    $zip = httpReq($base . '/integrations/moodle/repository_lightyeartech.zip');
-    assertTrue($zip['status'] === 200 && str_starts_with($zip['body'], "PK"), 'Moodle plugin downloads as a zip');
+    if (class_exists(ZipArchive::class)) {
+        $zip = httpReq($base . '/integrations/moodle/repository_lightyeartech.zip');
+        assertTrue($zip['status'] === 200 && str_starts_with($zip['body'], "PK"), 'Moodle plugin downloads as a zip');
+    } else {
+        echo "  (skipped: the PHP zip extension is not installed here; the Docker image and CI include it)\n";
+    }
 
     assertSame([], \App\Core\MigrationService::runPending($pdo, 'sqlite'), 'Re-running migrations is a no-op once applied');
     $pdo->exec('DELETE FROM resource_versions WHERE resource_id = ' . (int)$draftId);
@@ -593,7 +599,7 @@ try {
     assertTrue(($latest['version_label'] ?? '') === '1.1' && ($latest['change_notes'] ?? '') === 'Marks corrected', 'Changing the version records it with change notes');
 
     $detail = httpReq($base . '/resource/' . $row['slug']);
-    assertTrue(str_contains($detail['body'], 'Status and provenance') && str_contains($detail['body'], 'English Department') && str_contains($detail['body'], 'T. Moyo'), 'Document page shows responsible party and reviewer');
+    assertTrue(str_contains($detail['body'], 'Status and provenance') && str_contains($detail['body'], 'English Department') && str_contains($detail['body'], 'Test Super Admin') && !str_contains($detail['body'], 'T. Moyo'), 'Document page shows the responsible party and the real reviewer, not a typed name');
     assertTrue(str_contains($detail['body'], 'Validated') && str_contains($detail['body'], 'Version history') && str_contains($detail['body'], 'Marks corrected'), 'Document page shows review status and version history');
     assertTrue(str_contains($detail['body'], 'suggest an improvement'), 'Document page offers improvement suggestions');
 

@@ -30,9 +30,11 @@
                 <?php endforeach; ?>
               </select>
               <input type="text" name="resolution_notes" class="form-control" value="<?= e($rep['resolution_notes']) ?>" placeholder="Resolution notes...">
+              <?php if (\App\Services\AuthService::can('resources.publish')): ?>
               <label style="font-size:0.78rem;display:flex;align-items:center;gap:6px;">
                 <input type="checkbox" name="unpublish_resource_id" value="<?= (int)$rep['resource_id'] ?>"> Unpublish resource
               </label>
+              <?php endif; ?>
               <button type="submit" class="btn btn-sm btn-primary">Update Report</button>
             </form>
           </td>

@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\CollectionModel;
 use App\Services\ActivityLogger;
 use App\Services\AuthService;
@@ -16,6 +17,7 @@ final class AdminCollectionController
 {
     public function index(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $editId = (int)$request->query('edit', 0);
         Response::html(View::render('admin/collections', [
             'pageTitle' => 'Collections — LightYearTech Library',
@@ -29,6 +31,7 @@ final class AdminCollectionController
 
     public function save(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)$request->post('id', 0) ?: null;
         $name = trim((string)$request->post('name', ''));
         $email = trim((string)$request->post('curator_email', ''));
@@ -64,6 +67,7 @@ final class AdminCollectionController
 
     public function delete(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'categories.manage');
         $id = (int)($params['id'] ?? 0);
         $collection = CollectionModel::findById($id);
         if ($collection) {

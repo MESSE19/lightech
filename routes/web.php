@@ -10,6 +10,7 @@ use App\Controllers\CollectionController;
 use App\Controllers\AdminDashboardController;
 use App\Controllers\AdminOperationsController;
 use App\Controllers\AdminResourceController;
+use App\Controllers\HealthController;
 use App\Controllers\HomeController;
 use App\Controllers\InstallController;
 use App\Controllers\LibraryController;
@@ -18,6 +19,7 @@ use App\Controllers\ResourceController;
 use App\Core\Router;
 
 return static function (Router $router): void {
+    $router->get('/health', [HealthController::class, 'show']);
     $router->get('/install', [InstallController::class, 'show']);
     $router->post('/install', [InstallController::class, 'run'], ['csrf']);
 
@@ -78,24 +80,24 @@ return static function (Router $router): void {
     $router->post('/admin/logout', [AdminAuthController::class, 'logout'], ['csrf', 'auth']);
 
     $router->get('/admin', [AdminDashboardController::class, 'index'], ['auth']);
-    $router->get('/admin/analytics', [AdminDashboardController::class, 'analytics'], ['auth']);
+    $router->get('/admin/analytics', [AdminDashboardController::class, 'analytics'], ['auth', 'perm:analytics.view']);
     $router->get('/admin/logs', [AdminDashboardController::class, 'logs'], ['auth', 'perm:administrators.manage']);
 
-    $router->get('/admin/resources', [AdminResourceController::class, 'index'], ['auth']);
-    $router->get('/admin/upload', [AdminResourceController::class, 'uploadForm'], ['auth']);
-    $router->get('/admin/bulk-upload', [AdminResourceController::class, 'uploadForm'], ['auth']);
-    $router->post('/admin/upload', [AdminResourceController::class, 'store'], ['csrf', 'auth']);
-    $router->post('/admin/upload/chunk', [AdminResourceController::class, 'uploadChunk'], ['csrf', 'auth']);
-    $router->get('/admin/api/parse-filename', [AdminResourceController::class, 'parseFilenameApi'], ['auth']);
-    $router->get('/admin/resources/{id}/edit', [AdminResourceController::class, 'editForm'], ['auth']);
-    $router->post('/admin/resources/{id}/edit', [AdminResourceController::class, 'update'], ['csrf', 'auth']);
-    $router->post('/admin/resources/{id}/status', [AdminResourceController::class, 'toggleStatus'], ['csrf', 'auth']);
-    $router->post('/admin/resources/{id}/delete', [AdminResourceController::class, 'delete'], ['csrf', 'auth']);
-    $router->post('/admin/resources/{id}/restore', [AdminResourceController::class, 'restore'], ['csrf', 'auth']);
-    $router->post('/admin/resources/{id}/purge', [AdminResourceController::class, 'purge'], ['csrf', 'auth', 'perm:resources.manage']);
-    $router->get('/admin/resources/{id}/file', [AdminResourceController::class, 'sourceFile'], ['auth']);
-    $router->post('/admin/resources/{id}/cover', [AdminResourceController::class, 'saveCover'], ['csrf', 'auth']);
-    $router->post('/admin/resources/{id}/unlink/{relatedId}', [AdminResourceController::class, 'unlinkRelated'], ['csrf', 'auth']);
+    $router->get('/admin/resources', [AdminResourceController::class, 'index'], ['auth', 'perm:resources.edit|resources.review|resources.publish|resources.delete']);
+    $router->get('/admin/upload', [AdminResourceController::class, 'uploadForm'], ['auth', 'perm:resources.upload']);
+    $router->get('/admin/bulk-upload', [AdminResourceController::class, 'uploadForm'], ['auth', 'perm:resources.upload']);
+    $router->post('/admin/upload', [AdminResourceController::class, 'store'], ['csrf', 'auth', 'perm:resources.upload']);
+    $router->post('/admin/upload/chunk', [AdminResourceController::class, 'uploadChunk'], ['csrf', 'auth', 'perm:resources.upload|resources.edit']);
+    $router->get('/admin/api/parse-filename', [AdminResourceController::class, 'parseFilenameApi'], ['auth', 'perm:resources.upload']);
+    $router->get('/admin/resources/{id}/edit', [AdminResourceController::class, 'editForm'], ['auth', 'perm:resources.edit']);
+    $router->post('/admin/resources/{id}/edit', [AdminResourceController::class, 'update'], ['csrf', 'auth', 'perm:resources.edit']);
+    $router->post('/admin/resources/{id}/status', [AdminResourceController::class, 'toggleStatus'], ['csrf', 'auth', 'perm:resources.publish']);
+    $router->post('/admin/resources/{id}/delete', [AdminResourceController::class, 'delete'], ['csrf', 'auth', 'perm:resources.delete']);
+    $router->post('/admin/resources/{id}/restore', [AdminResourceController::class, 'restore'], ['csrf', 'auth', 'perm:resources.restore']);
+    $router->post('/admin/resources/{id}/purge', [AdminResourceController::class, 'purge'], ['csrf', 'auth', 'perm:resources.purge']);
+    $router->get('/admin/resources/{id}/file', [AdminResourceController::class, 'sourceFile'], ['auth', 'perm:resources.edit|resources.review']);
+    $router->post('/admin/resources/{id}/cover', [AdminResourceController::class, 'saveCover'], ['csrf', 'auth', 'perm:resources.edit']);
+    $router->post('/admin/resources/{id}/unlink/{relatedId}', [AdminResourceController::class, 'unlinkRelated'], ['csrf', 'auth', 'perm:resources.edit']);
 
     $router->get('/admin/api-keys', [AdminApiKeyController::class, 'index'], ['auth', 'perm:administrators.manage']);
     $router->post('/admin/api-keys', [AdminApiKeyController::class, 'create'], ['csrf', 'auth', 'perm:administrators.manage']);

@@ -37,7 +37,7 @@ final class DownloadModel
         $todayStart = date('Y-m-d 00:00:00');
         $monthStart = date('Y-m-01 00:00:00');
 
-        $published = (int)$pdo->query("SELECT COUNT(*) FROM resources WHERE status = 'published' AND deleted_at IS NULL")->fetchColumn();
+        $published = (int)$pdo->query("SELECT COUNT(*) FROM resources r WHERE " . ResourceModel::PUBLIC_SQL . "")->fetchColumn();
         $unpublished = (int)$pdo->query("SELECT COUNT(*) FROM resources WHERE status != 'published' AND deleted_at IS NULL")->fetchColumn();
         $trashed = (int)$pdo->query('SELECT COUNT(*) FROM resources WHERE deleted_at IS NOT NULL')->fetchColumn();
         $totalDownloads = (int)$pdo->query('SELECT COALESCE(SUM(download_count), 0) FROM resources WHERE deleted_at IS NULL')->fetchColumn();

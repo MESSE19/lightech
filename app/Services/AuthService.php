@@ -65,7 +65,8 @@ final class AuthService
             return false;
         }
         $perms = $user['permissions'] ?? [];
-        return in_array('*', $perms, true) || in_array($permission, $perms, true);
+        // "a|b" means either permission is enough.
+        return in_array('*', $perms, true) || (bool)array_intersect(explode('|', $permission), $perms);
     }
 
     public static function isRateLimited(string $identifier, string $ip, int $maxAttempts = 5, int $windowMinutes = 15): bool

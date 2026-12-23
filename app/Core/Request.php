@@ -143,7 +143,22 @@ final class Request
 
     public function ip(): string
     {
-        return (string)($this->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $ip = (string)($this->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        if (!self::fromProxy($this->server)) {
+            return $ip;
+        }
+        // Read from the right: the last address our own proxy did not add is the visitor.
+        foreach (array_reverse(explode(',', (string)($this->server['HTTP_X_FORWARDED_FOR'] ?? ''))) as $hop) {
+            $hop = trim($hop);
+            if (filter_var($hop, FILTER_VALIDATE_IP) === false) {
+                break;
+            }
+            $ip = $hop;
+            if (!self::fromProxy(['REMOTE_ADDR' => $hop])) {
+                break;
+            }
+        }
+        return $ip;
     }
 
     public function userAgent(): string
@@ -162,11 +177,22 @@ final class Request
         return $this->server[$key] ?? $default;
     }
 
+    /** The site runs behind Traefik on a private Docker network. Forwarded headers from anywhere else are ignored. */
+    private static function fromProxy(array $server): bool
+    {
+        return filter_var((string)($server['REMOTE_ADDR'] ?? ''), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+    }
+
+    public static function secure(array $server): bool
+    {
+        return (!empty($server['HTTPS']) && $server['HTTPS'] !== 'off')
+            || ((int)($server['SERVER_PORT'] ?? 80) === 443)
+            || (self::fromProxy($server) && strtolower((string)($server['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    }
+
     public function isHttps(): bool
     {
-        return (!empty($this->server['HTTPS']) && $this->server['HTTPS'] !== 'off')
-            || ((int)($this->server['SERVER_PORT'] ?? 80) === 443)
-            || strtolower((string)($this->server['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        return self::secure($this->server);
     }
 
     public function fullUrl(): string

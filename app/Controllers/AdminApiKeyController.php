@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\ApiKeyModel;
 use App\Services\ActivityLogger;
 use App\Services\AuthService;
@@ -15,6 +16,7 @@ final class AdminApiKeyController
 {
     public function index(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         $scheme = $request->isHttps() ? 'https' : 'http';
         $host = (string)($request->header('Host') ?? 'localhost');
         Response::html(View::render('admin/api_keys', [
@@ -30,6 +32,7 @@ final class AdminApiKeyController
 
     public function create(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         $name = trim((string)$request->post('name', ''));
         if ($name === '') {
             Session::flash('error', 'Name the key after the platform that will use it, e.g. "School Moodle".');
@@ -49,6 +52,7 @@ final class AdminApiKeyController
 
     public function revoke(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         $id = (int)($params['id'] ?? 0);
         ApiKeyModel::revoke($id);
         ActivityLogger::log(AuthService::id(), 'api_key_revoked', 'api_key', $id, 'Revoked API key', [], $request->ip(), $request->userAgent());

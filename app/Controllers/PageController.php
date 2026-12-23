@@ -11,6 +11,7 @@ use App\Models\CategoryModel;
 use App\Models\ReportModel;
 use App\Models\RequestModel;
 use App\Models\ResourceModel;
+use App\Services\FormGuard;
 
 final class PageController
 {
@@ -44,16 +45,17 @@ final class PageController
             Response::redirect(url('/request-resource'));
         }
 
+        FormGuard::check($request, 'request');
         RequestModel::create([
-            'requester_name' => $name,
+            'requester_name' => mb_substr($name, 0, 120),
             'requester_email' => $email,
             'board_id' => $request->post('board_id'),
             'level_id' => $request->post('level_id'),
-            'subject_name' => $subjectName,
+            'subject_name' => mb_substr($subjectName, 0, 120),
             'resource_type_id' => $request->post('resource_type_id'),
             'exam_year' => $request->post('exam_year'),
-            'title_or_topic' => $title,
-            'details' => trim((string)$request->post('details', '')),
+            'title_or_topic' => mb_substr($title, 0, 200),
+            'details' => mb_substr(trim((string)$request->post('details', '')), 0, 5000),
         ], $request->ip());
 
         Session::flash('success', 'Thanks, your request has been received. We’ll add the document if we can source an authorised copy.');
@@ -143,7 +145,12 @@ final class PageController
             Response::redirect(url('/takedown-request'));
         }
 
+        FormGuard::check($request, 'takedown');
+        $name = mb_substr($name, 0, 120);
+        $details = mb_substr($details, 0, 5000);
+        $resourceUrl = mb_substr($resourceUrl, 0, 200);
         $resourceId = (int)$request->post('resource_id', 0);
+        $resourceId = $resourceId > 0 && ResourceModel::findById($resourceId) ? $resourceId : 0;
         if ($resourceId <= 0 && preg_match('#/resource/([a-z0-9-]+)#i', $resourceUrl, $m)) {
             $found = ResourceModel::findBySlug($m[1], false);
             $resourceId = $found ? (int)$found['id'] : 0;

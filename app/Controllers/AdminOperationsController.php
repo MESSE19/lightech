@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\Middleware\RoleMiddleware;
 use App\Models\AdminModel;
 use App\Models\ReportModel;
 use App\Models\RequestModel;
@@ -21,6 +22,7 @@ final class AdminOperationsController
 {
     public function requests(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'requests.manage');
         $status = $request->query('status');
         Response::html(View::render('admin/requests', [
             'pageTitle' => 'Requests — LightYearTech Library',
@@ -33,6 +35,7 @@ final class AdminOperationsController
 
     public function updateRequest(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'requests.manage');
         $id = (int)($params['id'] ?? 0);
         $status = (string)$request->post('status', 'pending');
         if (!in_array($status, ['pending', 'in_progress', 'fulfilled', 'rejected'], true)) {
@@ -49,6 +52,7 @@ final class AdminOperationsController
 
     public function reports(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'reports.manage');
         $status = $request->query('status');
         Response::html(View::render('admin/reports', [
             'pageTitle' => 'Reports — LightYearTech Library',
@@ -60,6 +64,7 @@ final class AdminOperationsController
 
     public function resolveReport(Request $request, array $params): void
     {
+        RoleMiddleware::requirePermission($request, 'reports.manage');
         $id = (int)($params['id'] ?? 0);
         $status = (string)$request->post('status', 'resolved');
         if (!in_array($status, ['open', 'investigating', 'resolved', 'dismissed'], true)) {
@@ -68,18 +73,30 @@ final class AdminOperationsController
         $notes = trim((string)$request->post('resolution_notes', ''));
         $unpublishResourceId = (int)$request->post('unpublish_resource_id', 0);
 
+        $report = ReportModel::find($id);
+        if (!$report) {
+            Response::redirect(url('/admin/reports'));
+        }
+        if ($unpublishResourceId > 0) {
+            RoleMiddleware::requirePermission($request, 'resources.publish');
+            if ($unpublishResourceId !== (int)$report['resource_id']) {
+                Session::flash('error', 'That document is not the one in this report.');
+                Response::redirect(url('/admin/reports'));
+            }
+        }
         ReportModel::resolve($id, $status, $notes, (int)AuthService::id());
         if ($unpublishResourceId > 0) {
             ResourceModel::setStatus($unpublishResourceId, 'unpublished');
             CacheService::flush();
         }
-        ActivityLogger::log(AuthService::id(), 'report_resolved', 'resource_report', $id, "Updated report #{$id} to {$status}", [], $request->ip(), $request->userAgent());
+        ActivityLogger::log(AuthService::id(), 'report_resolved', 'resource_report', $id, "Updated report #{$id} to {$status}", ['unpublished' => $unpublishResourceId ?: null], $request->ip(), $request->userAgent());
         Session::flash('success', 'Report status updated.');
         Response::redirect(url('/admin/reports'));
     }
 
     public function administrators(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         Response::html(View::render('admin/administrators', [
             'pageTitle' => 'Staff accounts — LightYearTech Library',
             'adminUser' => AuthService::user(),
@@ -92,6 +109,7 @@ final class AdminOperationsController
 
     public function saveAdministrator(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'administrators.manage');
         $id = $request->post('id') ? (int)$request->post('id') : null;
         $fullName = trim((string)$request->post('full_name', ''));
         $email = trim((string)$request->post('email', ''));
@@ -102,6 +120,26 @@ final class AdminOperationsController
 
         if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $roleId <= 0) {
             Session::flash('error', 'Valid full name, email, and role are required.');
+            Response::redirect(url('/admin/administrators'));
+        }
+
+        if ($password !== '' && strlen($password) < 8) {
+            Session::flash('error', 'Use a password of at least 8 characters.');
+            Response::redirect(url('/admin/administrators'));
+        }
+        // Nobody can hand out, or change an account that holds, more access than they have themselves.
+        $roles = array_column(AdminModel::roles(), null, 'id');
+        $current = $id ? (array_column(AdminModel::all(), null, 'id')[$id] ?? null) : null;
+        $held = static fn(?array $role): array => json_decode((string)($role['permissions_json'] ?? '["*"]'), true) ?: [];
+        $needed = array_merge($held($roles[$roleId] ?? null), $current ? $held($roles[$current['role_id']] ?? null) : []);
+        foreach ($needed as $permission) {
+            if (!AuthService::can($permission)) {
+                Session::flash('error', 'You cannot give or change a role with more access than your own.');
+                Response::redirect(url('/admin/administrators'));
+            }
+        }
+        if ($id === AuthService::id() && $current && $roleId !== (int)$current['role_id']) {
+            Session::flash('error', 'You cannot change your own role.');
             Response::redirect(url('/admin/administrators'));
         }
 
@@ -118,7 +156,7 @@ final class AdminOperationsController
                     'is_active' => $isActive,
                     'password' => $password,
                 ]);
-                ActivityLogger::log(AuthService::id(), 'admin_updated', 'administrator', $id, "Updated administrator #{$id}", [], $request->ip(), $request->userAgent());
+                ActivityLogger::log(AuthService::id(), 'admin_updated', 'administrator', $id, "Updated administrator #{$id}", ['role' => $roles[$roleId]['name'] ?? null, 'active' => $isActive], $request->ip(), $request->userAgent());
                 Session::flash('success', 'Administrator updated.');
             } else {
                 if ($username === '' || strlen($password) < 8) {
@@ -144,6 +182,7 @@ final class AdminOperationsController
 
     public function settings(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'settings.manage');
         Response::html(View::render('admin/settings', [
             'pageTitle' => 'Site settings — LightYearTech Library',
             'adminUser' => AuthService::user(),
@@ -154,6 +193,7 @@ final class AdminOperationsController
 
     public function saveSettings(Request $request): void
     {
+        RoleMiddleware::requirePermission($request, 'settings.manage');
         $fields = [
             'site_name' => ['group' => 'branding'],
             'site_slogan' => ['group' => 'branding'],
@@ -169,6 +209,7 @@ final class AdminOperationsController
             'pdf_compress_above_mb' => ['group' => 'uploads'],
             'allowed_extensions' => ['group' => 'uploads'],
             'resources_per_page' => ['group' => 'general'],
+            'trash_retention_days' => ['group' => 'general'],
         ];
 
         foreach ($fields as $key => $meta) {
@@ -177,6 +218,8 @@ final class AdminOperationsController
                 $val = (string)max(1, min(500, (int)$val));
             } elseif ($key === 'pdf_compress_above_mb') {
                 $val = (string)max(1, min(500, (int)$val ?: 33));
+            } elseif ($key === 'trash_retention_days') {
+                $val = $val === '' ? '30' : (string)max(7, min(3650, (int)$val));
             } elseif ($key === 'resources_per_page') {
                 $val = (string)max(6, min(48, (int)$val));
             }
