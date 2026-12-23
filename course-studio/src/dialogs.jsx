@@ -711,6 +711,7 @@ function AIStudio({ ctx, detail, close }) {
       {job.error && <ErrorMessage>{job.error}</ErrorMessage>}
       {['queued', 'running'].includes(job.status) && <Button onClick={async () => { try { await api(`${path}/ai/${job.id}`, 'DELETE'); jobs.refresh(); } catch (failure) { setError(failure.message); } }}>Cancel job</Button>}
       {job.status === 'completed' && <><small>{job.input_tokens} input tokens · {job.output_tokens} output tokens</small>
+        {job.result.filter(item => item.warning).map((item, index) => <div className="readiness blocked" role="alert" key={`warning-${index}`}>{item.warning}</div>)}
         {job.result.map((item, index) => <details key={index}><summary>{item.title}</summary>{item.lessons.map((lesson, i) => <div key={i}><h4>{lesson.title}</h4>{lesson.blocks.map(block => <article className="block-card" key={block.id}><div className="block-inner"><BlockRenderer block={block} assessment={lesson.assessments?.find(item => item.id === block.content.assessmentId)} /></div></article>)}</div>)}</details>)}
         <div className="compact-actions">{target && job.result?.length === 1 && <Button onClick={() => insert(job, false)}>Insert in lesson</Button>}<Button onClick={() => insert(job, true)}>Insert as modules</Button><Button onClick={() => { setJobId(null); setError(''); ctx.notify('Result left in generation history'); }}>Leave out of draft</Button></div>
       </>}

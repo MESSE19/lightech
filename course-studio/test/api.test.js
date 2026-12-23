@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createStudioApp } from '../server/app.js';
 import { openDatabase } from '../server/db.js';
-import { parseReply, validateGeneration } from '../server/resources.js';
+import { lessonsMissingQuiz, parseReply, validateGeneration } from '../server/resources.js';
 import { publishDue } from '../server/studio.js';
 import { exportQuestions, importQuestions } from '../src/csv.js';
 import { demoId, demoLessonId } from '../server/seed.js';
@@ -17,12 +17,14 @@ import { makeBlock, makeNode, newId } from '../src/model.js';
 let app, db, server, base, directory, admin, learner, course;
 let providerFailures = 0;
 let busyReplies = 0;
+let quizReplies = null;
 const provider = {
   retryDelays: [1, 1, 1, 1],
   async generate(messages) {
     if (busyReplies > 0) { busyReplies--; throw new Error('AI provider returned 503: high demand'); }
     if (++providerFailures <= 3) throw new Error('Provider unavailable');
     const request = JSON.parse(messages[1].content);
+    if (quizReplies) return { data: quizReplies.shift() ?? {}, inputTokens: 1, outputTokens: 1 };
     return {
       data: { title: 'Binary practice', lessons: [{
         title: 'Place value', objectives: ['Convert 101 to decimal.'],
@@ -269,6 +271,33 @@ test('recovers from provider failure and validates grounded, structured generati
   const busy = await waitJob(path, (await admin.request(path, 'POST', body, 202)).id);
   assert.equal(busy.status, 'failed');
   assert.match(busy.error, /busy/);
+});
+
+test('asks again for a missing quiz, and warns when it never comes', async () => {
+  const path = `/courses/${course.id}/ai`;
+  const body = { mode: 'course', subject: 'Binary', modules: 1, lessons: 2, assessments: 'One quiz in each lesson.' };
+  const quiz = { id: 'q1', title: 'Quiz', instructions: '', duration: 0, attempts: 3, shuffleQuestions: false, shuffleAnswers: false, partialMarks: false,
+    questions: [{ id: 'a', type: 'single', prompt: '1 + 1?', options: ['1', '2'], answers: ['2'], marks: 1, penalty: 0, feedback: '', rubric: '' }] };
+  const reply = (...quizzes) => ({ title: 'Module', lessons: quizzes.map((has, index) => ({ title: `Lesson ${index + 1}`, objectives: [], sources: [],
+    blocks: [{ type: 'heading', content: { text: 'Hello' } }], assessments: has ? [quiz] : [] })) });
+  const run = async replies => {
+    quizReplies = replies;
+    try { return await waitJob(path, (await admin.request(path, 'POST', body, 202)).id); } finally { quizReplies = null; }
+  };
+  const fixed = await run([reply(true, false), reply(true, true)]);
+  assert.equal(fixed.status, 'completed', fixed.error);
+  assert.equal(fixed.result[0].warning, undefined);
+  assert.ok(fixed.result[0].lessons.every(lesson => lesson.blocks.at(-1).type === 'quiz'));
+  const partial = await run([reply(false, false), reply(true, false), {}]);
+  assert.equal(partial.status, 'completed', 'the best version is kept');
+  assert.match(partial.result[0].warning, /for: Lesson 2\./);
+  const module = quizzes => ({ lessons: quizzes.map((n, i) => ({ title: String(i), assessments: Array(n).fill(quiz) })) });
+  const spec = (assessments, instructions = '') => ({ assessments, instructions });
+  assert.deepEqual(lessonsMissingQuiz(spec(''), module([0])), []);
+  assert.deepEqual(lessonsMissingQuiz(spec('None'), module([0])), []);
+  assert.deepEqual(lessonsMissingQuiz(spec('A quiz at the end of the module'), module([0, 1])), []);
+  assert.deepEqual(lessonsMissingQuiz(spec('A quiz at the end of the module'), module([0, 0])), ['0', '1']);
+  assert.deepEqual(lessonsMissingQuiz(spec('', 'Generate an automatically marked quiz with feedback.'), module([0])), ['0']);
 });
 
 test('keeps a module when the model makes small mistakes', () => {
