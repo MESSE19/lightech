@@ -89,9 +89,10 @@ final class MigrationService
             }
             return false;
         }
-        $stmt = $pdo->prepare('SHOW COLUMNS FROM `' . str_replace('`', '', $table) . '` LIKE ?');
-        $stmt->execute([$column]);
-        return (bool)$stmt->fetch();
+        // MariaDB does not accept placeholders in SHOW statements.
+        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?');
+        $stmt->execute([$table, $column]);
+        return (bool)$stmt->fetchColumn();
     }
 
     private static function executeSqlBatch(PDO $pdo, string $sql): void

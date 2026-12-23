@@ -27,7 +27,7 @@ final class person {
     }
     public function send(string $path, ?array $post = null): array {
         curl_setopt_array($this->c, [CURLOPT_URL => $this->base . $path, CURLOPT_HTTPGET => $post === null] + ($post === null ? [] : [CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => array_filter($post, 'is_object') ? $post : http_build_query($post)]));
+            CURLOPT_POSTFIELDS => array_filter($post, 'is_object') ? $post : http_build_query($post, "", "&")]));
         $html = (string)curl_exec($this->c);
         return [curl_getinfo($this->c, CURLINFO_RESPONSE_CODE), $html];
     }
