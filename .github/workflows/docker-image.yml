@@ -2,7 +2,7 @@ name: Test and publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, add-lms-platform]
   pull_request:
   workflow_dispatch:
 
