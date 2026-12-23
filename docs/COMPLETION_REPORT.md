@@ -1,6 +1,6 @@
 # Completion report
 
-Written 23 December 2026 for branch `add-lms-platform`. **Nothing here is live yet.** "Complete" means built and covered by an automated test.
+Written 23 December 2026 for branch `add-lms-platform`. **Live: the Moodle plugin at commit eab2dc2 (23 December 2026). Not live yet: the library changes and the link that sends every published Studio course to Moodle.** "Complete" means built and covered by an automated test.
 "Partial" says what is missing.
 
 ## Platform and competency
@@ -9,6 +9,7 @@ Written 23 December 2026 for branch `add-lms-platform`. **Nothing here is live y
 |---|---|---|
 | Gap analysis, architecture and data plan | Complete | `docs/ARCHITECTURE_AND_PLAN.md` |
 | One central system | Partial | Learning, assessment and results are in Moodle; Studio sends courses to Moodle; the library supplies documents. The library keeps its own staff accounts, and a few interactive activities still open in Studio because Moodle cannot display them. |
+| Studio content goes into Moodle | Partial | A published course now always reaches Moodle: into the course it was started from, or into a new hidden course that the teacher checks and shows. Before this change, courses not started from a Moodle course stayed in Studio, and none had reached the live Moodle. Built and tested, not yet live. Drafts are not sent. |
 | Data model and migrations | Complete | 19 new tables. Upgrade from the live version is tested in CI. |
 | Standards: write, propose, validate, version, reviewer, approval date | Complete | The author cannot approve their own standard. |
 | Micro-competencies, departments, schools | Partial | Stored and selectable. No screen to rename or retire a department. |
@@ -66,7 +67,7 @@ Written 23 December 2026 for branch `add-lms-platform`. **Nothing here is live y
 | Requirement | Status |
 |---|---|
 | Tests before publishing, fixed image tags, failing migrations stop the start, health checks | Complete |
-| Release, rollback, backup check | Partial: scripts and instructions are written but have not been run on the live server. |
+| Release, rollback, backup check | Partial: the plugin release and backup check ran on the live server on 23 December 2026. The library release and the rollbacks have not been run there. |
 | Monitoring | Partial: `deploy/monitor.sh` is written but not installed. It writes to a log; it does not send messages. |
 | Domains documented; every subdomain tested | Complete. `www.lightyears.tech` does not work and needs a DNS record. |
 
@@ -77,9 +78,9 @@ Written 23 December 2026 for branch `add-lms-platform`. **Nothing here is live y
 | Library | 138 passed |
 | Library governance and security | 60 passed |
 | Plugin rules | 99 passed |
-| Course Studio | see CI |
-| Plugin in real Moodle: screens, PHPUnit, upgrade | see CI |
-| Image on MariaDB, broken migration, subdomain routes | see CI |
+| Course Studio | Passed in CI |
+| Plugin in real Moodle: screens, PHPUnit, upgrade | Passed in CI |
+| Image on MariaDB, broken migration, subdomain routes | Passed in CI |
 
 ## Things to know before releasing
 1. Documents that are published but not reviewed will disappear from the public library until someone reviews them: 5 of 16 on 23 December 2026.

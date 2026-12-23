@@ -22,13 +22,15 @@ function ly_b64url(string $data): string {
     return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
 }
 
-/** Studio role for the current user. Moodle decides; the studio follows. */
-function ly_studio_role(): string {
-    if (is_siteadmin()) {
+/** Studio role for a person, by default the current user. Moodle decides; the studio follows. */
+function ly_studio_role(?stdClass $user = null): string {
+    global $USER;
+    $user = $user ?? $USER;
+    if (is_siteadmin($user)) {
         return 'admin';
     }
-    foreach (enrol_get_my_courses('id', 'id ASC') as $course) {
-        if (has_capability('moodle/course:manageactivities', context_course::instance($course->id))) {
+    foreach (enrol_get_all_users_courses($user->id, true, 'id', 'id ASC') as $course) {
+        if (has_capability('moodle/course:manageactivities', context_course::instance($course->id), $user)) {
             return 'instructor';
         }
     }
@@ -122,7 +124,32 @@ function ly_studio_add_activity(stdClass $course, string $studioid, array $item,
 }
 
 /**
- * Add every newly published, course-linked studio course to its Moodle course.
+ * The Moodle course for a studio course that was not started from one. It is made once, hidden from learners,
+ * with the author as its teacher, who makes it visible after checking it.
+ */
+function ly_studio_home(string $studioid, string $title, stdClass $owner): ?stdClass {
+    global $CFG, $DB;
+    if (ly_studio_role($owner) === 'learner') {
+        return null;
+    }
+    $idnumber = 'lystudio_' . $studioid;
+    $course = $DB->get_record('course', ['idnumber' => $idnumber]);
+    if (!$course) {
+        require_once($CFG->dirroot . '/course/lib.php');
+        $title = trim(clean_param($title, PARAM_TEXT)) ?: 'Course Studio course';
+        $course = create_course((object)['fullname' => core_text::substr($title, 0, 250),
+            'shortname' => core_text::substr($title, 0, 60) . ' ' . substr(sha1($studioid), 0, 6), 'idnumber' => $idnumber,
+            'category' => core_course_category::get_default()->id, 'visible' => 0, 'numsections' => 0]);
+    }
+    if (!is_siteadmin($owner) && !is_enrolled(context_course::instance($course->id), $owner)) {
+        require_once($CFG->libdir . '/enrollib.php');
+        enrol_try_internal_enrol($course->id, $owner->id, $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST));
+    }
+    return $course;
+}
+
+/**
+ * Add every newly published studio course to its Moodle course.
  * Runs from the scheduled task and (throttled) when teachers open their workspace.
  *
  * @return int activities added
@@ -141,17 +168,24 @@ function ly_studio_sync(bool $throttle = false): int {
     set_config('studiosynced', time(), 'local_lightyears');
     $done = array_flip(array_filter(explode(',', (string)get_config('local_lightyears', 'studiosyncdone'))));
     $added = 0;
+    require_once(__DIR__ . '/studiobuild.php');
+    $built = [];
+    foreach (ly_studio_builds() as $list) {
+        $built += $list;
+    }
     foreach (ly_studio_get('/linked') as $item) {
         $studioid = (string)($item['id'] ?? '');
         $courseid = (int)($item['moodlecourse'] ?? 0);
         $owner = (int)($item['ownermoodleuid'] ?? 0);
         $mark = $courseid . ':' . $studioid;
-        if (!preg_match('/^[A-Za-z0-9_-]{1,80}$/', $studioid) || !$courseid || !$owner || isset($done[$mark])) {
+        if (!preg_match('/^[A-Za-z0-9_-]{1,80}$/', $studioid) || !$owner || isset($done[$mark])
+                || (!$courseid && isset($built[$studioid]))) {
             // Already built here: the rebuild loop below keeps it current.
             continue;
         }
-        $course = $DB->get_record('course', ['id' => $courseid]);
         $user = $DB->get_record('user', ['id' => $owner, 'deleted' => 0, 'suspended' => 0]);
+        $course = $courseid ? $DB->get_record('course', ['id' => $courseid])
+            : ($user ? ly_studio_home($studioid, (string)($item['title'] ?? ''), $user) : null);
         if (!$course || !$user) {
             continue;
         }
@@ -161,7 +195,6 @@ function ly_studio_sync(bool $throttle = false): int {
             continue;
         }
         // Native Moodle sections, pages, quizzes and assignments (updated on later sync runs).
-        require_once(__DIR__ . '/studiobuild.php');
         [$made] = ly_studio_build($course, $studioid);
         $added += $made;
         $done[$mark] = true;

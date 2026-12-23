@@ -8,7 +8,9 @@ version=${1:?Give the version to release}
 project=${LIBRARY_DIR:-/docker/library}
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$project"
-grep -q 'LIBRARY_VERSION' docker-compose.yml || { echo "Copy the current docker-compose.yml from the repository to $project first."; exit 1; }
+# Docker prefers compose.yaml, which is the name used on the live server.
+file=docker-compose.yml; [[ -f compose.yaml ]] && file=compose.yaml
+grep -q 'LIBRARY_VERSION' "$file" || { echo "Replace $project/$file with docker-compose.yml from the repository first."; exit 1; }
 app() { docker compose ps -q library; }
 old=$(docker inspect --format '{{.Config.Image}}' "$(app)")
 oldid=$(docker inspect --format '{{.Image}}' "$(app)")
@@ -21,7 +23,7 @@ get() { docker exec "$(app)" printenv "$1"; }
 docker run --rm --network "container:$(app)" -e MYSQL_PWD="$(get DB_PASSWORD)" mariadb:10.11 mariadb-dump --single-transaction \
   -h "$(get DB_HOST)" -P "$(get DB_PORT || echo 3306)" -u "$(get DB_USERNAME)" "$(get DB_DATABASE)" | gzip > "$backup/library.sql.gz"
 docker exec "$(app)" tar -C /var/www/html/storage -cz resources thumbnails > "$backup/files.tgz"
-cp .env docker-compose.yml "$backup/"; echo "$old" > "$backup/previous-image"
+cp .env "$file" "$backup/"; echo "$old" > "$backup/previous-image"
 bash "$here/verify-backup.sh" "$backup/library.sql.gz" administrators resources
 echo "Backup: $backup"
 

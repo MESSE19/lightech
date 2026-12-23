@@ -133,16 +133,16 @@ export function integrationRouter(db, secret) {
     if (!row) return res.status(404).json({ error: 'Course is not published.' });
     res.json({ id: row.id, version: row.published_version, ...moodlePlan(decode(row.snapshot)) });
   });
-  // Published studio courses created from a Moodle course, for Moodle to add as activities.
+  // Every published course by a Moodle author. moodlecourse is 0 when none was chosen: Moodle then makes one.
   router.get('/linked', (req, res) => {
     const rows = db.prepare(`SELECT c.id, c.title, c.published_version, c.moodle_course, u.moodle_id, v.snapshot FROM courses c
       JOIN users u ON u.id=c.owner_id
       JOIN course_versions v ON v.course_id=c.id AND v.version=c.published_version
-      WHERE c.published_version IS NOT NULL AND c.state!='archived' AND c.moodle_course IS NOT NULL AND u.moodle_id IS NOT NULL
+      WHERE c.published_version IS NOT NULL AND c.state!='archived' AND u.moodle_id IS NOT NULL
       ORDER BY c.updated_at DESC LIMIT 500`).all();
     res.json(rows.map(row => {
       const draft = decode(row.snapshot);
-      return { id: row.id, title: row.title, version: row.published_version, moodlecourse: row.moodle_course, ownermoodleuid: row.moodle_id,
+      return { id: row.id, title: row.title, version: row.published_version, moodlecourse: row.moodle_course ?? 0, ownermoodleuid: row.moodle_id,
         summary: String(draft.metadata?.description || draft.metadata?.subtitle || '').slice(0, 300) };
     }));
   });

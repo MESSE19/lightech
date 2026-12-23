@@ -16,6 +16,31 @@ use moodle_exception;
  * @covers \local_lightyears\privacy\provider
  */
 final class competency_test extends advanced_testcase {
+    /** A published studio course with no Moodle course gets a hidden one of its own, filled with native activities. */
+    public function test_studio_course_gets_its_own_moodle_course(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/local/lightyears/studiobuild.php');
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $teacher = $gen->create_user();
+        $student = $gen->create_user();
+        $class = $gen->create_course();
+        $gen->enrol_user($teacher->id, $class->id, 'editingteacher');
+        $gen->enrol_user($student->id, $class->id, 'student');
+        $this->setAdminUser();
+        $this->assertNull(ly_studio_home('abc-1', 'Weather', $student));
+        $course = ly_studio_home('abc-1', 'Weather', $teacher);
+        $this->assertEquals(0, $course->visible);
+        $this->assertTrue(has_capability('moodle/course:visibility', \context_course::instance($course->id), $teacher));
+        $this->assertSame((int)$course->id, (int)ly_studio_home('abc-1', 'Weather', $teacher)->id);
+        $plan = ['version' => 1, 'sections' => [['id' => 's1', 'title' => 'Clouds', 'items' => [
+            ['id' => 'p1', 'type' => 'page', 'title' => 'Types of cloud', 'html' => '<p>Cumulus</p>', 'visible' => true],
+            ['id' => 'a1', 'type' => 'assign', 'title' => 'Cloud diary', 'html' => '<p>Record a week</p>', 'grade' => 20, 'visible' => true]]]]];
+        $this->assertSame([2, 0], ly_studio_build($course, 'abc-1', false, $plan));
+        $this->assertTrue($DB->record_exists('page', ['course' => $course->id, 'name' => 'Types of cloud']));
+        $this->assertEquals(20, $DB->get_field('assign', 'grade', ['course' => $course->id, 'name' => 'Cloud diary']));
+    }
+
     public function test_workflow_with_real_roles(): void {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/local/lightyears/lib.php');

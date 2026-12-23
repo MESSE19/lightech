@@ -6,7 +6,7 @@ Every pull request runs `.github/workflows/docker-image.yml`: syntax, library an
 An image is published only from `main`, only when all of these pass. Its only tag is the commit id, so it never changes.
 
 ## Library
-First time only: copy the new `docker-compose.yml` to the library project folder on the server.
+First time only: on the server, keep a copy of `/docker/library/compose.yaml`, compare it with the repository's `docker-compose.yml`, and replace it.
 
 ```
 bash deploy/library-release.sh FULL_COMMIT_ID
@@ -27,6 +27,10 @@ bash deploy/plugin-release.sh lightyears.tgz COMMIT_ID     # on the server
 ```
 It backs up, test-restores, upgrades in maintenance mode and restores the old plugin and database if anything fails.
 **Go back later:** unpack `lightyears.tgz` from the backup folder and load its `moodle.sql.gz`. Work saved after the backup is lost, so prefer a fix when learners have already used the new version.
+
+## Course Studio
+Its image is built on the server. Copy `course-studio/` to `/docker/course-studio` (keep its `.env`), back up `/data` in the container, then run
+`docker compose up -d --build` there. Studio and the plugin work together in either order.
 
 ## Versions, backups and monitoring
 - `/root/lightyears-releases.log` lists every release. The library also keeps its own `deployments` table and shows the version at `/health`.

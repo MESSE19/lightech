@@ -131,6 +131,8 @@ test('a course created after opening the studio from a Moodle course is listed f
   const linked = (await integration('/linked')).body.find(item => item.id === created.id);
   assert.equal(linked.moodlecourse, 42);
   assert.equal(linked.ownermoodleuid, 77);
+  db.prepare('UPDATE courses SET moodle_course=NULL WHERE id=?').run(created.id);
+  assert.equal((await integration('/linked')).body.find(item => item.id === created.id).moodlecourse, 0, 'still sent to Moodle without a chosen course');
   // Opening the studio from outside a course stops linking new courses.
   await sso(token({ uid: 77, name: 'Course Teacher', role: 'instructor', next: '/studio' }));
   assert.equal(db.prepare('SELECT moodle_course FROM users WHERE moodle_id=77').get().moodle_course, null);
