@@ -98,12 +98,14 @@ ok(!str_starts_with($other->send($url)[1], '%PDF'), 'Another learner cannot open
 ok(!str_contains($other->send("/local/lightyears/assess.php?id=$o")[1], 'My opening') && !str_contains($other->send("/local/lightyears/mycompetence.php?id=$o")[1], 'My opening'), 'Another learner cannot open the assessment');
 $a = "assess.php?id=$o";
 $author->act($a, 'verify', ['evidenceid' => $e, 'accept' => 1, 'comment' => 'Seen in class']);
-$author->act($a, 'judge', ['criterionid' => $crit, 'outcome' => 'met', 'comment' => 'Clear']);
+$author->act($a, 'judge', ['criterionid' => $crit, 'outcome' => 'notmet', 'comment' => 'The place is not named']);
 $author->act($a, 'deficiency', ['criterionid' => $crit, 'name' => 'Commas', 'description' => 'Missing after openers']);
 $author->act($a, 'pathway', ['title' => 'Commas', 'activities' => 'practice | Ten openers | https://library.lightyears.tech/library', 'due' => date('Y-m-d', time() + WEEKSECS)]);
 $author->act($a, 'note', ['kind' => 'feedback', 'body' => 'Good progress', 'visible' => 1]);
 $learner->act('mycompetence.php', 'done', ['activityid' => $last('pathact')]);
-$author->act($a, 'resolve', ['deficid' => $last('defic')], '<');
+$author->act($a, 'resolve', ['deficid' => $last('defic')], 'before closing this deficiency');
+$author->act($a, 'judge', ['criterionid' => $crit, 'outcome' => 'met', 'comment' => 'Clear now', 'reason' => 'Judged again after practice']);
+$author->act($a, 'resolve', ['deficid' => $last('defic')]);
 $author->act($a, 'recommend');
 $author->act($a, 'moderate', ['agree' => 1, 'comment' => 'Fine'], 'other than the assessor');
 $moder->act($a, 'moderate', ['agree' => 1, 'comment' => 'I agree']);
@@ -112,7 +114,8 @@ $boss->act($a, 'decide', ['state' => 'competent', 'feedback' => 'Well done']);
 $learner->page("mycompetence.php?id=$o", 'Well done');
 $learner->act("mycompetence.php?id=$o", 'request', ['decisionid' => $last('decision'), 'reason' => 'I want Advanced']);
 $author->act($a, 'schedule', ['decisionid' => $last('decision'), 'date' => date('Y-m-d', time() + WEEKSECS)]);
-$author->act($a, 'reassess', ['decisionid' => $last('decision'), 'mode' => 'reassessment'], 'previous attempt');
+$author->act($a, 'reassess', ['decisionid' => $last('decision'), 'mode' => 'summative'], 'Judge a criterion');
+ok((int)$DB->get_field('local_lightyears_occasion', 'previousid', ['id' => $last('occasion')]) === $o && $DB->get_field('local_lightyears_decision', 'state', ['occasionid' => $o]) === 'competent', 'The new attempt is linked and the first decision is unchanged');
 
 echo "\nReports\n";
 $boss->page('competencyreport.php', 'Current results by competency');
