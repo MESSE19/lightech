@@ -9,5 +9,19 @@ storage/thumbnails/*
 storage/cache/*
 storage/logs/*
 tests
+moodle
+course-studio
+schools
+deploy
+docs
+lite
+Camera Roll
+output
+.claude
+.github
+storage/tmp/*
+test-ai-keys.ps1
+*.tgz
+*.zip
 *.tar.gz
 docker-compose.yml

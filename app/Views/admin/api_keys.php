@@ -72,7 +72,7 @@ $fmt = static fn(?string $d): string => $d ? date('j M Y, H:i', strtotime($d)) :
         </div>
         <div class="form-group">
           <label class="form-label" for="k-origins">Browser origins <span class="opt">(optional)</span></label>
-          <textarea id="k-origins" name="allowed_origins" rows="2" class="form-control" placeholder="https://lms.lightyears.tech"></textarea>
+          <textarea id="k-origins" name="allowed_origins" rows="2" class="form-control" placeholder="https://lightyears.tech"></textarea>
           <p class="form-hint">Only needed if a web page calls the API directly from the browser. Server-to-server calls, including Moodle, do not need this.</p>
         </div>
         <button type="submit" class="btn btn-primary">Create key</button>

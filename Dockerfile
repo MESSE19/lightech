@@ -19,5 +19,9 @@ RUN chmod +x /usr/local/bin/library-entrypoint
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . /var/www/html
 
+ARG APP_VERSION=development
+ENV APP_VERSION=${APP_VERSION}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 CMD curl -fsS http://127.0.0.1/health || exit 1
+
 ENTRYPOINT ["library-entrypoint"]
 CMD ["apache2-foreground"]

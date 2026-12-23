@@ -1,36 +1,121 @@
-name: Build and publish image
+name: Test and publish
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  image:
+  library:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'pdo_sqlite, gd, zip, curl, fileinfo, mbstring', coverage: none }
+      - run: php tests/lint.php
+      - run: mkdir -p storage/resources storage/thumbnails storage/cache storage/logs storage/tmp/uploads
+      - name: Library and governance suites
+        run: |
+          php tests/run_tests.php --no-lint > main.txt 2>&1 & a=$!
+          php tests/governance_tests.php > gov.txt 2>&1 & b=$!
+          ra=0; rb=0; wait $a || ra=1; wait $b || rb=1
+          cat main.txt gov.txt; exit $((ra + rb))
+      - name: Plugin rules
+        run: php moodle/public/local/lightyears/tests/standalone/run.php
 
+  studio:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: course-studio } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: course-studio/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils unzip zip
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+
+  moodle:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:10.11
+        env: { MARIADB_ROOT_PASSWORD: test, MARIADB_DATABASE: moodle }
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'mysqli, gd, zip, curl, intl, soap, sodium, exif, mbstring', ini-values: 'max_input_vars=5000', coverage: none }
+      - name: Moodle 5.0, the version that runs live
+        run: |
+          git clone -q --depth 1 -b MOODLE_500_STABLE https://github.com/moodle/moodle "$RUNNER_TEMP/moodle"
+          cp -r moodle/public/local/lightyears "$RUNNER_TEMP/moodle/local/lightyears"
+          mkdir "$RUNNER_TEMP/data" "$RUNNER_TEMP/unit"
+          cd "$RUNNER_TEMP/moodle"
+          php admin/cli/install.php --non-interactive --agree-license --lang=en --wwwroot=http://127.0.0.1:8080 --dataroot="$RUNNER_TEMP/data" \
+            --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=test --fullname=Test --shortname=test --adminpass='Admin-Pass-2026!' --adminemail=admin@example.test
+          sed -i "/require_once/i \$CFG->phpunit_prefix = 'phpu_'; \$CFG->phpunit_dataroot = '$RUNNER_TEMP/unit';" config.php
+      - name: Click through every screen
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8080 -t "$RUNNER_TEMP/moodle" > server.log 2>&1 &
+          sleep 2
+          php tests/ci/moodle_smoke.php "$RUNNER_TEMP/moodle" http://127.0.0.1:8080
+      - name: Plugin tests in Moodle
+        run: |
+          cd "$RUNNER_TEMP/moodle"
+          composer install -q --no-interaction --prefer-dist
+          php admin/tool/phpunit/cli/init.php > init.log 2>&1 || { tail -40 init.log; exit 1; }
+          vendor/bin/phpunit --testsuite local_lightyears_testsuite
+      - name: Upgrade from the live plugin version
+        run: |
+          cd "$RUNNER_TEMP/moodle"
+          php -r 'define("CLI_SCRIPT", true); require "config.php"; require_once $CFG->libdir . "/ddllib.php"; $m = $DB->get_manager();
+            foreach ($DB->get_tables(false) as $t) { if (str_starts_with($t, "local_lightyears_") && !in_array($t, ["local_lightyears_invite", "local_lightyears_fee", "local_lightyears_result"])) { $m->drop_table(new xmldb_table($t)); } }
+            set_config("version", 2026122004, "local_lightyears"); purge_all_caches();'
+          php admin/cli/upgrade.php --non-interactive
+          php admin/cli/check_database_schema.php
+
+  image:
+    needs: [library]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/ci/routing.sh
+      - run: docker build -q --build-arg APP_VERSION=${{ github.sha }} -t library:test .
+      - name: Start on MariaDB, upgrade the first schema, and refuse a broken migration
+        run: bash tests/ci/image.sh
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [library, studio, moodle, image]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
+      # Only the commit is a tag. It never changes, so a release can always be repeated or rolled back.
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/messe19/lightech:latest
-            ghcr.io/messe19/lightech:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.sha }}
+          tags: ghcr.io/messe19/lightech:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/MESSE19/lightech
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

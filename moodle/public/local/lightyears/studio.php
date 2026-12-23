@@ -1,6 +1,6 @@
 <?php
 // Opens LightYears Course Studio with the signed-in Moodle account.
-//   studio.php                          → teachers: the studio course list; learners: their studio courses
+//   studio.php                          → teachers: the studio course list; learners: their Moodle page
 //   studio.php?courseid=X&launch=ID     → the studio course ID linked to Moodle course X
 require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/studiolib.php');
@@ -46,6 +46,10 @@ if ($launch !== '') {
 
 // No course: teachers go to their studio workspace; learners to their studio course list.
 $role = ly_studio_role();
+if ($role === 'learner') {
+    // The Studio is for writing courses. Learners learn, submit and see results in Moodle.
+    redirect(new moodle_url('/local/lightyears/student.php'));
+}
 // Opened from a Moodle course by someone who can edit it: new studio courses go back into that course.
 $target = $courseid && has_capability('moodle/course:manageactivities', $context) ? $courseid : 0;
 if (!$target && $role === 'instructor') {
@@ -54,5 +58,5 @@ if (!$target && $role === 'instructor') {
         $target = (int)reset($editable)->id;
     }
 }
-redirect(ly_studio_signin_url($role === 'learner' ? '/learn' : '/studio', null, $role, $target));
+redirect(ly_studio_signin_url('/studio', null, $role, $target));
 

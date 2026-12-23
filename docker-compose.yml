@@ -1,7 +1,7 @@
 services:
   library:
-    image: ghcr.io/messe19/lightech:latest
-    pull_policy: always
+    # Set LIBRARY_VERSION in .env to the exact version to run. deploy/library-release.sh does this.
+    image: ghcr.io/messe19/lightech:${LIBRARY_VERSION:?Set LIBRARY_VERSION to a published version}
     restart: unless-stopped
     env_file:
       - .env
