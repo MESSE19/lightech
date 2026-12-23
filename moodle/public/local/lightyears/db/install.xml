@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/lightyears/db" VERSION="20261214" COMMENT="School registration and fees">
+<XMLDB PATH="local/lightyears/db" VERSION="20261223" COMMENT="School registration, fees and competency">
 <TABLES>
 <TABLE NAME="local_lightyears_invite" COMMENT="School invite records">
 <FIELDS>
@@ -47,6 +47,315 @@
 </FIELDS>
 <KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
 <INDEXES><INDEX NAME="termstudent" UNIQUE="true" FIELDS="courseid,classid,studentid,period"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_dept" COMMENT="Departments in a school">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="schoolid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="name" TYPE="char" LENGTH="120" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="active" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="schoolidname" UNIQUE="true" FIELDS="schoolid, name"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_comp" COMMENT="Competency identity; parentid makes a micro-competency">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="code" TYPE="char" LENGTH="60" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="parentid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="departmentid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="subject" TYPE="char" LENGTH="120" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="level" TYPE="char" LENGTH="80" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="board" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="code" UNIQUE="true" FIELDS="code"/><INDEX NAME="parentid" UNIQUE="false" FIELDS="parentid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_compver" COMMENT="Every version of a competency standard">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="compid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="basis" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="sourceref" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="name" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="purpose" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="context" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="knowledge" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="skills" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="dispositions" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="generics" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="conditions" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="evidencereq" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="mastery" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="method" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="minstandard" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="advstandard" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="reviewerid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="approvedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timeapproved" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="reviewcomment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="compidversion" UNIQUE="true" FIELDS="compid, version"/><INDEX NAME="status" UNIQUE="false" FIELDS="status"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_compstep" COMMENT="Observable action steps">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="description" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="versionid" UNIQUE="false" FIELDS="versionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_compcrit" COMMENT="Criteria and performance indicators">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="label" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="component" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="kind" TYPE="char" LENGTH="14" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="indicator" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="versionid" UNIQUE="false" FIELDS="versionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_comptask" COMMENT="Assessment tasks">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="title" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="instructions" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="versionid" UNIQUE="false" FIELDS="versionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_occasion" COMMENT="One assessment attempt of one person">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="compid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="assessorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="taskid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="mode" TYPE="char" LENGTH="14" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="attempt" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="previousid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="useridcompid" UNIQUE="false" FIELDS="userid, compid"/><INDEX NAME="courseidstatus" UNIQUE="false" FIELDS="courseid, status"/><INDEX NAME="previousid" UNIQUE="false" FIELDS="previousid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_evidence" COMMENT="Evidence for one criterion on one occasion">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="criterionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="compid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="etype" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="title" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="source" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="url" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="content" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="creatorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="reviewerid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="verification" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="comment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="replacesid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="superseded" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timereviewed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="occasionidcriterionid" UNIQUE="false" FIELDS="occasionid, criterionid"/><INDEX NAME="replacesid" UNIQUE="false" FIELDS="replacesid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_judgement" COMMENT="Append-only criterion judgements">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="criterionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="outcome" TYPE="char" LENGTH="14" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="comment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="reason" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="judgeid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="occasionidcriterionid" UNIQUE="false" FIELDS="occasionid, criterionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_defic" COMMENT="Deficiencies, one scoring location each">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="criterionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="defkey" TYPE="char" LENGTH="120" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="description" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="resolvedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timeresolved" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="resolvedoccasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="occasioniddefkey" UNIQUE="true" FIELDS="occasionid, defkey"/><INDEX NAME="useridstatus" UNIQUE="false" FIELDS="userid, status"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_pathway" COMMENT="Individual training pathways">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="title" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="duedate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="useridstatus" UNIQUE="false" FIELDS="userid, status"/><INDEX NAME="occasionid" UNIQUE="false" FIELDS="occasionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_pathact" COMMENT="Training pathway activities">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="pathwayid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="deficid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="kind" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="title" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="url" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="timedone" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="doneby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="pathwayid" UNIQUE="false" FIELDS="pathwayid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_moderation" COMMENT="Independent moderation">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="moderatorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="requestedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="comment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timedecided" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="occasionid" UNIQUE="false" FIELDS="occasionid"/><INDEX NAME="moderatoridstatus" UNIQUE="false" FIELDS="moderatorid, status"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_decision" COMMENT="Append-only certification decisions">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="compid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="versionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="state" TYPE="char" LENGTH="14" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="computed" TYPE="char" LENGTH="14" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="reason" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="feedback" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="deciderid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="previousid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="useridcompid" UNIQUE="false" FIELDS="userid, compid"/><INDEX NAME="occasionid" UNIQUE="false" FIELDS="occasionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_reassess" COMMENT="Reassessment requests and schedule">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="decisionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="reason" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="scheduled" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="handledby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="useridstatus" UNIQUE="false" FIELDS="userid, status"/><INDEX NAME="decisionid" UNIQUE="false" FIELDS="decisionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_compnote" COMMENT="Observation notes, reviewer comments and feedback">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="occasionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="kind" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="body" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="visible" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="occasionid" UNIQUE="false" FIELDS="occasionid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_cpd" COMMENT="Continuing professional development">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="compid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="title" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="kind" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="hours" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="reflection" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="datedone" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_scriptmark" COMMENT="AI reading and teacher marks for handwritten work">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="filehash" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="filename" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="scheme" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="transcript" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="suggestion" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="final" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="status" TYPE="char" LENGTH="12" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="total" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="markerid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="cmidstudentid" UNIQUE="false" FIELDS="cmid, studentid"/></INDEXES>
+</TABLE>
+<TABLE NAME="local_lightyears_audit" COMMENT="Append-only, hash-chained audit trail">
+<FIELDS>
+<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+<FIELD NAME="entity" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="entityid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="action" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="actorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+<FIELD NAME="details" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+<FIELD NAME="prevhash" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="hash" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+</FIELDS>
+<KEYS><KEY NAME="primary" TYPE="primary" FIELDS="id"/></KEYS>
+<INDEXES><INDEX NAME="entityentityid" UNIQUE="false" FIELDS="entity, entityid"/></INDEXES>
 </TABLE>
 </TABLES>
 </XMLDB>
