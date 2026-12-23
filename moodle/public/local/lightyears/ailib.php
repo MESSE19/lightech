@@ -8,7 +8,7 @@ function ly_ai_providers(): array {
     return [
         'gemini' => ['Google Gemini (free tier available)', 'gemini-3.5-flash-lite', ''],
         'openai' => ['OpenAI', 'gpt-4o-mini', 'https://api.openai.com/v1'],
-        'groq' => ['Groq (free tier available)', 'llama-3.3-70b-versatile', 'https://api.groq.com/openai/v1'],
+        'groq' => ['Groq (free tier available)', 'openai/gpt-oss-120b', 'https://api.groq.com/openai/v1'],
         'custom' => ['Other OpenAI-compatible service', '', ''],
     ];
 }
