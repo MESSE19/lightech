@@ -106,7 +106,8 @@ function ly_studio_module_data(stdClass $course, string $modname, int $sectionnu
 function ly_studio_make_page(stdClass $course, int $sectionnum, string $name, string $html, array $item): int {
     $data = ly_studio_module_data($course, 'page', $sectionnum, $name, $item);
     $data->introeditor = ['text' => '', 'format' => FORMAT_HTML, 'itemid' => 0];
-    $data->page = ['text' => $html, 'format' => FORMAT_HTML, 'itemid' => 0];
+    $data->content = $html; // Moodle reads the editor field only when its own form was submitted.
+    $data->contentformat = FORMAT_HTML;
     $data->display = RESOURCELIB_DISPLAY_OPEN;
     $data->printintro = 0;
     $data->printlastmodified = 1;

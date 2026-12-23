@@ -37,7 +37,12 @@ final class competency_test extends advanced_testcase {
             ['id' => 'p1', 'type' => 'page', 'title' => 'Types of cloud', 'html' => '<p>Cumulus</p>', 'visible' => true],
             ['id' => 'a1', 'type' => 'assign', 'title' => 'Cloud diary', 'html' => '<p>Record a week</p>', 'grade' => 20, 'visible' => true]]]]];
         $this->assertSame([2, 0], ly_studio_build($course, 'abc-1', false, $plan));
-        $this->assertTrue($DB->record_exists('page', ['course' => $course->id, 'name' => 'Types of cloud']));
+        $this->assertSame('<p>Cumulus</p>', $DB->get_field('page', 'content', ['course' => $course->id, 'name' => 'Types of cloud']));
+        $this->assertSame('<p>Record a week</p>', $DB->get_field('assign', 'intro', ['course' => $course->id, 'name' => 'Cloud diary']));
+        $plan['version'] = 2;
+        $plan['sections'][0]['items'][0]['html'] = '<p>Cirrus</p>';
+        $this->assertSame([0, 2], ly_studio_build($course, 'abc-1', false, $plan));
+        $this->assertSame('<p>Cirrus</p>', $DB->get_field('page', 'content', ['course' => $course->id, 'name' => 'Types of cloud']));
         $this->assertEquals(20, $DB->get_field('assign', 'grade', ['course' => $course->id, 'name' => 'Cloud diary']));
     }
 
