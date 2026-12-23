@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createStudioApp } from '../server/app.js';
 import { openDatabase } from '../server/db.js';
-import { validateGeneration } from '../server/resources.js';
+import { parseReply, validateGeneration } from '../server/resources.js';
 import { publishDue } from '../server/studio.js';
 import { exportQuestions, importQuestions } from '../src/csv.js';
 import { demoId, demoLessonId } from '../server/seed.js';
@@ -16,8 +16,11 @@ import { makeBlock, makeNode, newId } from '../src/model.js';
 
 let app, db, server, base, directory, admin, learner, course;
 let providerFailures = 0;
+let busyReplies = 0;
 const provider = {
+  retryDelays: [1, 1, 1, 1],
   async generate(messages) {
+    if (busyReplies > 0) { busyReplies--; throw new Error('AI provider returned 503: high demand'); }
     if (++providerFailures <= 3) throw new Error('Provider unavailable');
     const request = JSON.parse(messages[1].content);
     return {
@@ -259,6 +262,25 @@ test('recovers from provider failure and validates grounded, structured generati
   assert.match(success.result[0].lessons[0].blocks.at(-1).content.text, /Teaching notes.txt, page [12]/);
   assert.throws(() => validateGeneration({ title: 'Invalid', lessons: [{ title: 'Bad', objectives: [], sources: ['bogus'], blocks: [{ type: 'media', content: {} }] }] }, [], 1));
   assert.equal((await admin.request(`/courses/${course.id}`)).revision, course.revision);
+  // A busy service is waited for; if it stays busy, the author is told so.
+  busyReplies = 4;
+  assert.equal((await waitJob(path, (await admin.request(path, 'POST', body, 202)).id)).status, 'completed');
+  busyReplies = 5;
+  const busy = await waitJob(path, (await admin.request(path, 'POST', body, 202)).id);
+  assert.equal(busy.status, 'failed');
+  assert.match(busy.error, /busy/);
+});
+
+test('keeps a module when the model makes small mistakes', () => {
+  assert.deepEqual(parseReply('{"a":[1,2,],"text":"keep, ] this",}'), { a: [1, 2], text: 'keep, ] this' });
+  assert.throws(() => parseReply('{"a":'));
+  const raw = { title: 'Weather', lessons: [{ title: 'Clouds', assessments: [{ id: 'broken' }], blocks: [
+    { content: { title: 'Cumulus', text: 'Fluffy clouds.' } }, { content: { odd: 1 } }, null, { type: 'heading', content: { text: 'Rain' } }] }] };
+  assert.throws(() => validateGeneration(raw, [], 1), 'a broken assessment is asked for again first');
+  const { blocks, assessments } = validateGeneration(raw, [], 1, true).lessons[0];
+  assert.deepEqual(blocks.map(block => block.type), ['rich_text', 'heading']);
+  assert.equal(blocks[0].content.text, 'Fluffy clouds.');
+  assert.deepEqual(assessments, []);
 });
 
 test('demo includes eleven working lessons across the requested eight provisional modules', async () => {

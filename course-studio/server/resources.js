@@ -35,6 +35,15 @@ const output = z.object({
 });
 const usages = { openai: 'https://api.openai.com/v1/chat/completions' };
 
+/** Reads the model's JSON, forgiving the commas models often leave before a closing bracket. */
+export function parseReply(text) {
+  try { return JSON.parse(text); }
+  catch { return JSON.parse(text.replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, (_match, string) => string || '')); }
+}
+
+/** Busy, rate-limited or unreachable: worth waiting for, unlike a wrong key or model. */
+const isBusy = error => /AI provider returned (408|429|5\d\d)|fetch failed/.test(error?.message || '') || error?.name === 'TimeoutError';
+
 export function providerFromEnvironment(env) {
   const key = env.STUDIO_AI_API_KEY;
   if (!key) return null;
@@ -52,7 +61,7 @@ export function providerFromEnvironment(env) {
       const body = await response.json();
       // Some providers wrap JSON in ```json fences even in JSON mode.
       const text = String(body.choices?.[0]?.message?.content || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-      const data = JSON.parse(text);
+      const data = parseReply(text);
       // Some models put block fields next to "type" instead of inside "content": move them in.
       for (const lesson of Array.isArray(data?.lessons) ? data.lessons : []) {
         for (const block of Array.isArray(lesson?.blocks) ? lesson.blocks : []) {
@@ -134,8 +143,24 @@ function findSources(db, courseId, ids, terms) {
   return chunks.map(chunk => ({ chunk, score: rank(chunk) })).sort((a, b) => b.score - a.score).slice(0, 7).map(({ chunk }) => chunk);
 }
 
-export function validateGeneration(data, sources, maximumLessons) {
-  const generated = input(output, data);
+/** Drops the broken parts of a lesson so that one bad block does not cost the whole module. */
+function salvage(data, dropAssessments) {
+  if (!Array.isArray(data?.lessons)) return data;
+  return { ...data, lessons: data.lessons.map(lesson => {
+    if (!lesson || typeof lesson !== 'object') return lesson;
+    const clean = { objectives: [], sources: [], ...lesson };
+    if (Array.isArray(lesson.blocks)) {
+      clean.blocks = lesson.blocks.filter(block => block && typeof block === 'object').map(block =>
+        typeof block.type !== 'string' && typeof block.content?.text === 'string' ? { ...block, type: 'rich_text' } : block)
+        .filter(block => typeof block.type === 'string');
+    }
+    if (dropAssessments && Array.isArray(lesson.assessments)) clean.assessments = lesson.assessments.filter(item => assessmentSchema.safeParse(item).success);
+    return clean;
+  }) };
+}
+
+export function validateGeneration(data, sources, maximumLessons, lastChance = false) {
+  const generated = input(output, salvage(data, lastChance));
   const references = new Map(sources.map(item => [item.id, item]));
   generated.lessons = generated.lessons.slice(0, maximumLessons);
   return {
@@ -262,15 +287,22 @@ export function resourcesRouter(db, provider) {
           { role: 'user', content: encode({ request: { ...spec, documents: undefined }, module: number, total, previous, passages: sources, maxLessons: spec.mode === 'course' ? spec.lessons : 1 }) },
         ];
         let answer, module, lastError;
+        const waits = [...(provider.retryDelays || [5_000, 15_000, 30_000, 60_000])];
         for (let attempt = 1; attempt <= 3 && !module; attempt++) {
           try {
             answer = await provider.generate(messages, AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]));
-            module = validateGeneration(answer.data, sources, spec.mode === 'course' ? spec.lessons : 1);
+            module = validateGeneration(answer.data, sources, spec.mode === 'course' ? spec.lessons : 1, attempt === 3);
           } catch (error) {
             if (controller.signal.aborted) return;
             lastError = error;
             console.error(`AI module ${number} attempt ${attempt} failed:`, error?.message || error);
             if (/AI provider returned (401|403|404)/.test(error?.message || '')) break; // Key or model problems will not fix themselves.
+            if (isBusy(error)) {
+              if (!waits.length) break;
+              await new Promise(resolve => setTimeout(resolve, waits.shift()));
+              attempt--; // Waiting for the service does not use up an attempt.
+              continue;
+            }
             messages.push({ role: 'user', content: `Your previous answer could not be used (${String(error?.message || 'invalid JSON').slice(0, 300)}). Reply again with valid JSON only, following the format exactly.` });
           }
         }
@@ -284,7 +316,7 @@ export function resourcesRouter(db, provider) {
     } catch (error) {
       console.error('AI generation failed:', error?.message || error);
       const detail = /AI provider returned (\d+)/.exec(error?.message || '')?.[1];
-      db.prepare("UPDATE ai_jobs SET status='failed',error=? WHERE id=? AND status='running'").run(detail ? `The AI provider refused the request (HTTP ${detail}). Check the key, model and quota.` : 'The provider failed or returned invalid content. Adjust the request or retry.', id);
+      db.prepare("UPDATE ai_jobs SET status='failed',error=? WHERE id=? AND status='running'").run(isBusy(error) ? 'The AI service is busy or its limit was reached. Wait a few minutes, then try again.' : detail ? `The AI provider refused the request (HTTP ${detail}). Check the key, model and quota.` : 'The AI service could not write a usable lesson. Try again, or ask for fewer lessons per module.', id);
     } finally { jobs.delete(id); }
   }
   router.get('/ai/status', (_req, res) => res.json({ configured: Boolean(provider) }));
