@@ -12,7 +12,6 @@ $lookup = static function (array $rows, string $value, string $labelKey = 'name'
     return $value;
 };
 
-// Chips for filters the visitor chose (not the ones fixed by the page, e.g. /zimsec).
 $chipDefs = [
     'q' => static fn(string $v): string => '“' . $v . '”',
     'board' => static fn(string $v): string => $lookup($boards, $v, 'short_name'),

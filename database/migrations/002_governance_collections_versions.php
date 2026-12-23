@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Editorial governance: provenance fields on resources, review workflow, version history
- * and curated collections with a named person responsible.
- */
-
 use App\Core\MigrationService;
 
 return static function (PDO $pdo, string $driver): void {
@@ -107,12 +102,10 @@ return static function (PDO $pdo, string $driver): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
 
-    // Every existing document gets its first version entry, so history starts from today.
     $pdo->exec("INSERT INTO resource_versions (resource_id, version_label, change_notes, created_at)
         SELECT r.id, '1.0', 'First version recorded in the library.', COALESCE(r.published_at, r.created_at)
         FROM resources r WHERE NOT EXISTS (SELECT 1 FROM resource_versions v WHERE v.resource_id = r.id)");
 
-    // Editable public wording (Admin → Site settings).
     $defaults = [
         ['library_purpose', 'A free library of past papers, marking schemes, syllabuses and teaching resources for ZIMSEC and Cambridge learners and teachers, with every document labelled by who made it and how far it has been reviewed.', 'content'],
         ['empty_state_note', 'The first collections are being reviewed before they are published. Documents appear here once their author, curriculum alignment and review status have been checked.', 'content'],

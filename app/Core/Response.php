@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * HTTP Response helper for HTML, JSON, XML, and redirects.
- */
 final class Response
 {
     public static function html(string $body, int $status = 200, array $headers = []): never

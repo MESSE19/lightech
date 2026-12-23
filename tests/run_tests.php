@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Comprehensive Automated Test Suite for LightYearTech Library
- * Tests unit/service logic, security controls, database queries, and live HTTP endpoints.
- */
-
 use App\Core\Bootstrap;
 use App\Core\Csrf;
 use App\Core\Database;
@@ -52,19 +47,11 @@ function assertSame(mixed $expected, mixed $actual, string $message): void
 }
 
 echo "=== 1. PHP Syntax Lint Check ===\n";
-$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($basePath));
-$lintErrors = 0;
-foreach ($rii as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $p = $file->getPathname();
-        $out = [];
-        $code = 0;
-        exec('php -l ' . escapeshellarg($p) . ' 2>&1', $out, $code);
-        if ($code !== 0) {
-            $lintErrors++;
-            echo "  [FAIL] Syntax error in {$p}: " . implode(' ', $out) . "\n";
-        }
-    }
+if (in_array('--no-lint', $argv, true)) {
+    echo "  (run separately: php tests/lint.php)\n";
+    $lintErrors = 0;
+} else {
+    passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/lint.php'), $lintErrors);
 }
 assertSame(0, $lintErrors, 'All PHP files pass php -l syntax check');
 
@@ -119,14 +106,12 @@ $modId = AdminModel::create([
     'password' => 'ModPass#2026',
 ]);
 
-// Simulate active session in CLI using array
 $_SESSION = [];
 $token = Csrf::token();
 assertTrue(strlen($token) === 64, 'CSRF token generated');
 assertTrue(Csrf::verify($token), 'Valid CSRF token passes');
 assertTrue(!Csrf::verify('invalid-token'), 'Invalid CSRF token rejected');
 
-// Login failures & rate limiting
 for ($i = 0; $i < 5; $i++) {
     $res = AuthService::attempt('superadmin', 'WrongPass', '10.0.0.50');
     assertTrue(!$res['ok'], "Wrong password rejected (attempt " . ($i + 1) . ")");
@@ -159,7 +144,6 @@ assertSame('zimsec', $parsedZim['board_slug'], 'Detected ZIMSEC board');
 assertSame(2022, $parsedZim['exam_year'], 'Detected year 2022');
 assertSame('marking-schemes', $parsedZim['type_slug'], 'Detected marking scheme');
 
-// Test StorageService validation & malicious file rejection
 $tempTestRoot = $basePath . '/storage/test_uploads';
 @mkdir($tempTestRoot, 0755, true);
 $storage = new StorageService(
@@ -167,7 +151,6 @@ $storage = new StorageService(
     new LocalStorageDriver($tempTestRoot . '/thumbnails')
 );
 
-// Reject PHP file disguised or direct
 $badPhp = $tempTestRoot . '/evil.php';
 file_put_contents($badPhp, '<?php echo "pwned"; ?>');
 $rejectedPhp = false;
@@ -178,7 +161,6 @@ try {
 }
 assertTrue($rejectedPhp, 'Rejects .php upload');
 
-// Reject double extension shell.php.pdf
 $badDouble = $tempTestRoot . '/shell.php.pdf';
 file_put_contents($badDouble, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 $rejectedDouble = false;
@@ -189,7 +171,6 @@ try {
 }
 assertTrue($rejectedDouble, 'Rejects double extension shell.php.pdf');
 
-// Reject MIME mismatch (PHP code inside .pdf)
 $badMime = $tempTestRoot . '/fake.pdf';
 file_put_contents($badMime, '<?php phpinfo(); ?>');
 $rejectedMime = false;
@@ -200,17 +181,14 @@ try {
 }
 assertTrue($rejectedMime, 'Rejects MIME mismatch (.pdf containing PHP code)');
 
-// Block directory traversal
 $traversalBlocked = false;
 try {
     $storage->resourcesDriver()->exists('../../.env');
 } catch (Throwable) {
     $traversalBlocked = true;
 }
-// Even if cleaned, ensure ../../.env never resolves to actual .env!
 assertTrue($traversalBlocked || !$storage->resourcesDriver()->exists('../../.env'), 'Directory traversal never accesses files outside storage root');
 
-// Valid PDF upload & DB creation
 $validPdf = $tempTestRoot . '/0580_s23_qp_22.pdf';
 $pdfBytes = "%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\n" . str_repeat("% Educational test content line\n", 40) . "%%EOF\n";
 file_put_contents($validPdf, $pdfBytes);
@@ -223,7 +201,6 @@ $mathSubject = CategoryModel::findSubjectBySlug('mathematics');
 $qpType = CategoryModel::findTypeBySlug('past-papers');
 $msType = CategoryModel::findTypeBySlug('marking-schemes');
 
-// Rights confirmation gate test: cannot publish without rights_confirmed
 $draftId = ResourceModel::createWithFile([
     'title' => 'Unconfirmed Rights Draft',
     'board_id' => $camBoard['id'],
@@ -237,7 +214,6 @@ $draftId = ResourceModel::createWithFile([
 $draftRow = ResourceModel::findById($draftId);
 assertSame('draft', $draftRow['status'], 'Cannot publish resource without confirming distribution rights');
 
-// Publish resource properly
 ResourceModel::update($draftId, [
     'title' => 'Cambridge IGCSE Mathematics 0580 Paper 22 May/June 2023',
     'description' => 'Extended tier question paper for Cambridge IGCSE Mathematics 0580.',
@@ -255,11 +231,9 @@ ResourceModel::update($draftId, [
     'status' => 'published',
 ], ['igcse', 'mathematics', '0580', 'paper 2']);
 
-// Duplicate SHA-256 detection
 $dupCheck = ResourceModel::findByChecksum($storedMeta['checksum_sha256']);
 assertTrue($dupCheck !== null && (int)$dupCheck['id'] === $draftId, 'SHA-256 duplicate detection identifies existing resource');
 
-// Second resource (Marking Scheme) + Companion Linking
 $msPdf = $tempTestRoot . '/0580_s23_ms_22.pdf';
 file_put_contents($msPdf, "%PDF-1.4\n% Marking scheme test content\n%%EOF\n");
 $msMeta = $storage->storeResourceUpload(['name' => '0580_s23_ms_22.pdf', 'tmp_name' => $msPdf, 'error' => UPLOAD_ERR_OK, 'size' => filesize($msPdf)]);
@@ -281,6 +255,64 @@ $msId = ResourceModel::createWithFile([
 ResourceModel::linkRelated($draftId, $msId, 'marking_scheme');
 $linked = ResourceModel::linkedResources($draftId);
 assertSame(1, count($linked), 'Companion marking scheme linked to question paper');
+
+echo "\n=== 4b. Large PDF Compression ===\n";
+$gs = \App\Services\PdfCompressor::findBinary();
+if ($gs === '') {
+    echo "  (skipped: Ghostscript not installed here; the Docker image includes it)\n";
+} else {
+    $bigPdf = $tempTestRoot . '/big_scan.pdf';
+    $img = imagecreatetruecolor(2480, 3508);
+    mt_srand(7);
+    for ($y = 0; $y < 3508; $y += 2) {
+        for ($x = 0; $x < 2480; $x += 2) {
+            imagefilledrectangle($img, $x, $y, $x + 1, $y + 1, mt_rand(0, 0xFFFFFF));
+        }
+    }
+    $jpgPath = $tempTestRoot . '/page.jpg';
+    imagejpeg($img, $jpgPath, 95);
+    imagedestroy($img);
+    $jpg = (string)file_get_contents($jpgPath);
+    $objs = [];
+    $objs[] = "<< /Type /Catalog /Pages 2 0 R >>";
+    $objs[] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+    $objs[] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>";
+    $objs[] = "<< /Type /XObject /Subtype /Image /Width 2480 /Height 3508 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " . strlen($jpg) . " >>\nstream\n" . $jpg . "\nendstream";
+    $content = "q 595 0 0 842 0 0 cm /Im0 Do Q";
+    $objs[] = "<< /Length " . strlen($content) . " >>\nstream\n" . $content . "\nendstream";
+    $pdf = "%PDF-1.4\n";
+    $offsets = [];
+    foreach ($objs as $i => $o) {
+        $offsets[] = strlen($pdf);
+        $pdf .= ($i + 1) . " 0 obj\n" . $o . "\nendobj\n";
+    }
+    $xref = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($objs) + 1) . "\n0000000000 65535 f \n";
+    foreach ($offsets as $off) {
+        $pdf .= sprintf("%010d 00000 n \n", $off);
+    }
+    $pdf .= "trailer << /Size " . (count($objs) + 1) . " /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+    file_put_contents($bigPdf, $pdf);
+    $rawSize = filesize($bigPdf);
+
+    $compressor = new \App\Services\PdfCompressor();
+    assertSame(null, $compressor->compressIfLarge($bigPdf, $rawSize + 1), 'PDF below the threshold is left untouched');
+    $res = $compressor->compressIfLarge($bigPdf, 1024 * 1024);
+    assertTrue($res !== null && $res['after'] < $rawSize, 'PDF above the threshold is compressed (' . round($rawSize / 1048576, 1) . ' MB -> ' . round(($res['after'] ?? 0) / 1048576, 1) . ' MB)');
+    if ($res) {
+        assertTrue(str_starts_with((string)file_get_contents($res['path'], false, null, 0, 8), '%PDF-'), 'Compressed output is a valid PDF');
+        @unlink($res['path']);
+    }
+
+    \App\Services\SettingsService::set('pdf_compress_above_mb', '1', 'uploads');
+    $bigMeta = $storage->storeResourceUpload(['name' => 'big_scan.pdf', 'tmp_name' => $bigPdf, 'error' => UPLOAD_ERR_OK, 'size' => $rawSize], 1);
+    assertTrue(!empty($bigMeta['compressed_from']) && $bigMeta['file_size'] < $rawSize, 'Upload over the size limit is accepted once compression brings it under the limit');
+    assertSame(hash_file('sha256', $bigPdf), $bigMeta['checksum_sha256'], 'Checksum of the original is kept so re-uploads are still caught as duplicates');
+    $storage->resourcesDriver()->delete($bigMeta['storage_path']);
+    \App\Services\SettingsService::set('pdf_compress_above_mb', '33', 'uploads');
+    $leftovers = glob(\App\Services\ChunkedUploadService::tempDir() . '/gs-*') ?: [];
+    assertSame(0, count($leftovers), 'No temporary compression files are left behind');
+}
 
 echo "\n=== 5. Search, Filtering, SQLi Protection & Soft Delete Tests ===\n";
 $searchRes = ResourceModel::search(['q' => 'Cambridge Mathematics 0580 Paper 2'], true);
@@ -320,12 +352,10 @@ $metrics = DownloadModel::dashboardMetrics();
 assertSame(1, $metrics['totalDownloads'], 'Download recorded in analytics metrics');
 
 echo "\n=== 7. Live HTTP Integration Tests (Built-in PHP Server) ===\n";
-// Prepare temporary test storage in primary storage/resources for HTTP download/preview verification
 $realResDir = $basePath . '/storage/resources/' . date('Y/m');
 @mkdir($realResDir, 0755, true);
 copy($validPdf, $realResDir . '/' . $storedMeta['stored_filename']);
 
-// Create temporary .env pointing to SQLite test DB for the spawned HTTP server
 $envBackup = is_file($basePath . '/.env') ? file_get_contents($basePath . '/.env') : null;
 file_put_contents($basePath . '/.env', "APP_ENV=testing\nAPP_DEBUG=true\nDB_CONNECTION=sqlite\nDB_SQLITE_PATH=storage/test_suite.sqlite\n");
 
@@ -336,7 +366,16 @@ if (PHP_OS_FAMILY !== 'Windows') {
     $descriptors = [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
 }
 $proc = proc_open($cmd, $descriptors, $pipes, $basePath, null, ['bypass_shell' => true]);
-usleep(700000); // wait 700ms for built-in server to bind
+$serverUp = false;
+for ($i = 0; $i < 100 && !$serverUp; $i++) { // Up to 10 seconds: a busy machine starts PHP slowly.
+    $socket = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
+    if ($socket) {
+        fclose($socket);
+        $serverUp = true;
+    } else {
+        usleep(100000);
+    }
+}
 
 function httpReq(string $url, string $method = 'GET', array $headers = [], ?string $body = null): array
 {
@@ -345,7 +384,7 @@ function httpReq(string $url, string $method = 'GET', array $headers = [], ?stri
             'method' => $method,
             'ignore_errors' => true,
             'follow_location' => 0,
-            'timeout' => 5,
+            'timeout' => 15,
             'header' => implode("\r\n", $headers),
         ],
     ];
@@ -367,7 +406,7 @@ try {
 
     $home = httpReq($base . '/');
     assertSame(200, $home['status'], 'GET / returns HTTP 200');
-    assertTrue(str_contains($home['body'], 'Past papers, marking schemes and textbooks in one library.'), 'Homepage renders hero headline');
+    assertTrue(str_contains($home['body'], 'Every past paper you need, <em>checked</em> and in one place.'), 'Homepage renders hero headline');
     assertTrue(str_contains($home['body'], '#5B21B6') || str_contains($home['body'], 'manifest.webmanifest'), 'Homepage links the PWA manifest');
 
     foreach (['/library', '/zimsec', '/cambridge', '/subjects', '/past-papers', '/textbooks', '/request-resource', '/about', '/contact', '/privacy-policy', '/terms', '/copyright-policy', '/takedown-request', '/sitemap.xml', '/robots.txt', '/manifest.webmanifest', '/sw.js'] as $route) {
@@ -375,49 +414,40 @@ try {
         assertSame(200, $r['status'], "GET {$route} returns HTTP 200");
     }
 
-    // Detail page + JSON-LD
     $updatedRow = ResourceModel::findById($draftId);
     $detail = httpReq($base . '/resource/' . $updatedRow['slug']);
     assertSame(200, $detail['status'], 'GET /resource/{slug} returns HTTP 200');
     assertTrue(str_contains($detail['body'], 'LearningResource'), 'Resource detail includes JSON-LD structured data');
 
-    // Preview does NOT increment download count
     $dlBefore = (int)ResourceModel::findById($draftId)['download_count'];
     $prev = httpReq($base . '/preview/' . $updatedRow['uuid']);
     assertSame(200, $prev['status'], 'GET /preview/{uuid} returns HTTP 200');
     $dlAfterPrev = (int)ResourceModel::findById($draftId)['download_count'];
     assertSame($dlBefore, $dlAfterPrev, 'PDF preview does NOT increment download count');
 
-    // Download DOES increment download count & returns full file
     $dl = httpReq($base . '/download/' . $updatedRow['uuid']);
     assertSame(200, $dl['status'], 'GET /download/{uuid} returns HTTP 200');
     assertSame($pdfBytes, $dl['body'], 'Downloaded bytes match original PDF exactly');
     $dlAfterDl = (int)ResourceModel::findById($draftId)['download_count'];
     assertSame($dlBefore + 1, $dlAfterDl, 'Download endpoint increments download count');
 
-    // HTTP Range request (206 Partial Content)
     $range = httpReq($base . '/download/' . $updatedRow['uuid'], 'GET', ['Range: bytes=0-8']);
     assertSame(206, $range['status'], 'HTTP Range request returns 206 Partial Content');
     assertSame(substr($pdfBytes, 0, 9), $range['body'], 'Range response returns exact byte slice');
 
-    // Unauthorized admin access blocked (302 redirect to /admin/login)
     $unauth = httpReq($base . '/admin');
     assertSame(302, $unauth['status'], 'Unauthenticated GET /admin redirects to login');
 
-    // Installer locked once admin exists
     $inst = httpReq($base . '/install');
     assertSame(302, $inst['status'], 'GET /install locks and redirects once admin exists');
 
-    // 404 on unknown route
     $notFound = httpReq($base . '/non-existent-page-xyz');
     assertSame(404, $notFound['status'], 'Unknown route returns HTTP 404');
 
-    // Suggest API
     $suggest = httpReq($base . '/api/search-suggest?q=0580');
     assertSame(200, $suggest['status'], 'Search suggest API returns HTTP 200');
     assertTrue(str_contains($suggest['body'], '0580'), 'Search suggest API returns matching resource');
 
-    // Authenticated Admin HTTP Login + Dashboard + CSRF rejection
     $badPost = httpReq($base . '/admin/login', 'POST', ['Content-Type: application/x-www-form-urlencoded'], 'identifier=superadmin&password=StrongPass%232026');
     assertSame(419, $badPost['status'], 'POST /admin/login without CSRF token returns HTTP 419');
 
@@ -451,7 +481,6 @@ try {
         assertSame(200, $ar['status'], "Authenticated GET {$admRoute} returns HTTP 200");
     }
 
-    // Page-1 cover pipeline: admin source file, cover upload, public thumbnail
     $rangePrev = httpReq($base . '/preview/' . $updatedRow['uuid'], 'GET', ['Range: bytes=0-63']);
     assertSame(206, $rangePrev['status'], 'GET /preview/{uuid} honours Range requests (needed by PDF.js)');
     assertSame(64, strlen((string)$rangePrev['body']), 'Ranged preview returns exactly the requested bytes');
@@ -482,8 +511,53 @@ try {
         @unlink($basePath . '/storage/thumbnails/' . $coverJson['thumbnail']);
     }
 
-    // ---- Editorial governance (appraisal requirements) ----
     assertTrue(\App\Core\MigrationService::columnExists($pdo, 'sqlite', 'resources', 'review_status'), 'Migration 002 adds review_status to resources');
+    echo "\n--- Library API ---\n";
+    $apiKey = \App\Models\ApiKeyModel::create('Test LMS', true, 'https://lms.example.test', 600, null);
+    $auth = ['Authorization: Bearer ' . $apiKey['secret']];
+    assertSame(401, httpReq($base . '/api/v1/resources')['status'], 'API refuses requests without a key');
+    assertSame(401, httpReq($base . '/api/v1/resources', 'GET', ['Authorization: Bearer lyt_00000000_' . str_repeat('0', 48)])['status'], 'API refuses an unknown key');
+    $list = httpReq($base . '/api/v1/resources?per_page=50', 'GET', $auth);
+    $listJson = json_decode($list['body'], true);
+    assertTrue($list['status'] === 200 && isset($listJson['data'], $listJson['meta']['total']), 'API lists documents with paging meta');
+    $onlyPublished = true;
+    foreach ($listJson['data'] ?? [] as $d) {
+        $row = ResourceModel::findByUuid($d['id'], true);
+        $onlyPublished = $onlyPublished && $row !== null;
+    }
+    assertTrue($onlyPublished, 'API exposes published documents only');
+    $first = ResourceModel::findById((int)$updatedRow['id']);
+    $first = $first ? ['id' => $first['uuid']] : null;
+    if ($first) {
+        $one = httpReq($base . '/api/v1/resources/' . $first['id'], 'GET', $auth);
+        assertTrue($one['status'] === 200 && isset(json_decode($one['body'], true)['data']['versions']), 'API returns one document with its version history');
+        $dl = httpReq($base . '/api/v1/resources/' . $first['id'] . '/download', 'GET', $auth);
+        assertTrue($dl['status'] === 200 && str_starts_with($dl['body'], '%PDF'), 'API key can download the file (' . $dl['status'] . ' ' . substr($dl['body'], 0, 120) . ')');
+        $link = json_decode(httpReq($base . '/api/v1/resources/' . $first['id'] . '/link?expires_in=120', 'GET', $auth)['body'], true)['data']['url'] ?? '';
+        $linkPath = (string)parse_url($link, PHP_URL_PATH) . '?' . (string)parse_url($link, PHP_URL_QUERY);
+        assertSame(200, httpReq($base . $linkPath)['status'], 'Signed link opens the file without a key');
+        assertSame(403, httpReq($base . str_replace('&s=', '&s=0', $linkPath))['status'], 'Tampered signed link is refused');
+        $pre = httpReq($base . '/api/v1/resources', 'OPTIONS', ['Origin: https://lms.example.test']);
+        assertTrue($pre['status'] === 204 && (bool)preg_grep('/^Access-Control-Allow-Origin: https:\/\/lms\.example\.test/i', $pre['headers']), 'CORS preflight allowed for a registered origin only');
+        \App\Models\ApiKeyModel::revoke($apiKey['id']);
+        assertSame(403, httpReq($base . $linkPath)['status'], 'Revoking the key also withdraws the links it created');
+        assertSame(401, httpReq($base . '/api/v1/resources', 'GET', $auth)['status'], 'Revoked key is refused');
+    }
+    $tax = json_decode(httpReq($base . '/api/v1/taxonomy', 'GET', ['Authorization: Bearer ' . \App\Models\ApiKeyModel::create('Tax', false, '', 600, null)['secret']])['body'], true);
+    assertTrue(count($tax['data']['boards'] ?? []) >= 2 && isset($tax['data']['boards'][0]['levels']), 'Taxonomy lists boards with their levels');
+    $searchOnly = \App\Models\ApiKeyModel::create('Search only', false, '', 3, null);
+    if ($first) {
+        assertSame(403, httpReq($base . '/api/v1/resources/' . $first['id'] . '/download', 'GET', ['Authorization: Bearer ' . $searchOnly['secret']])['status'], 'Search-only key cannot download');
+    }
+    $codes = [];
+    for ($i = 0; $i < 12; $i++) {
+        $codes[] = httpReq($base . '/api/v1', 'GET', ['Authorization: Bearer ' . $searchOnly['secret']])['status'];
+    }
+    assertSame(429, end($codes), 'Per-key rate limit answers 429');
+    assertSame(200, httpReq($base . '/api/docs')['status'], 'API reference page is public');
+    $zip = httpReq($base . '/integrations/moodle/repository_lightyeartech.zip');
+    assertTrue($zip['status'] === 200 && str_starts_with($zip['body'], "PK"), 'Moodle plugin downloads as a zip');
+
     assertSame([], \App\Core\MigrationService::runPending($pdo, 'sqlite'), 'Re-running migrations is a no-op once applied');
     $pdo->exec('DELETE FROM resource_versions WHERE resource_id = ' . (int)$draftId);
     (require $basePath . '/database/migrations/002_governance_collections_versions.php')($pdo, 'sqlite');
@@ -528,7 +602,6 @@ try {
     $teachers = httpReq($base . '/library?audience=learners&review=reviewed');
     assertTrue(!str_contains($teachers['body'], 'href="/resource/' . $row['slug'] . '"'), 'Audience filter excludes teacher-only documents from the learner view');
 
-    // Collections: a named person is required before a collection is marked Available.
     $colPage = httpReq($base . '/admin/collections', 'GET', ['Cookie: ' . $cookie]);
     preg_match('/name="_csrf" value="([^"]+)"/', (string)$colPage['body'], $ccm);
     $colToken = $ccm[1] ?? $admToken;
@@ -547,7 +620,6 @@ try {
     $homeNow = httpReq($base . '/');
     assertTrue(str_contains($homeNow['body'], 'labelled by who made it'), 'Home page states the library purpose in one sentence');
 
-    // Public Request & Report POST via HTTP
     $reqPage = httpReq($base . '/request-resource');
     $reqCookie = '';
     foreach ($reqPage['headers'] as $h) {
@@ -583,7 +655,6 @@ try {
         @unlink($basePath . '/.env');
     }
     @unlink($realResDir . '/' . $storedMeta['stored_filename']);
-    // Clean up test sqlite and temp uploads
     Database::disconnect();
     @unlink($testDbPath);
     $cleanup = new RecursiveIteratorIterator(

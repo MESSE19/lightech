@@ -3,12 +3,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * Lightweight zero-dependency .env parser and environment accessor.
- */
 final class Env
 {
-    /** @var array<string, string> */
     private static array $loaded = [];
     private static bool $initialized = false;
 

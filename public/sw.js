@@ -1,4 +1,3 @@
-/* Service worker: caches the app shell and gives an offline page. Paths are relative so a sub-folder install works. */
 const CACHE_NAME = 'lyt-library-v3';
 const BASE = new URL('./', self.location).pathname;
 const SHELL = [
@@ -30,10 +29,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   const path = url.pathname.slice(BASE.length - 1);
 
-  // Never cache admin, installer, files, previews or APIs.
   if (/^\/(admin|install|download\/|preview\/|api\/)/.test(path)) return;
 
-  // Static assets (incl. PDF.js and covers): cache first.
   if (path.startsWith('/assets/') || path.startsWith('/thumbnail/')) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
@@ -47,7 +44,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pages: network first, offline page as fallback.
   if ((req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
       fetch(req).catch(() => caches.match(BASE + 'offline').then((r) => r || new Response('Offline', { status: 503 })))

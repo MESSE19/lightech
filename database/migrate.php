@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * CLI Database Migration & Seeder Runner
- * Usage: php database/migrate.php
- */
-
 use App\Core\Bootstrap;
 use App\Core\Database;
 use App\Core\MigrationService;

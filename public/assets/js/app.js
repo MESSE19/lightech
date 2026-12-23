@@ -1,4 +1,3 @@
-/* LightYearTech Library — front-end behaviour (no build step, no dependencies besides self-hosted PDF.js). */
 (function () {
   'use strict';
 
@@ -15,14 +14,12 @@
     return null;
   }
 
-  /* ---------------- Service worker (works from a sub-folder install) ---------------- */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register(BASE + '/sw.js', { scope: BASE + '/' }).catch(function () {});
     });
   }
 
-  /* ---------------- Install prompt (shown only inside the menu) ---------------- */
   var deferredPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
@@ -40,7 +37,6 @@
     });
   });
 
-  /* ---------------- Drawer ---------------- */
   var drawer = $('#drawer');
   var backdrop = $('#drawerBackdrop');
   var lastFocus = null;
@@ -58,7 +54,6 @@
   if (backdrop) backdrop.addEventListener('click', function () { setDrawer(false); closeFilters(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { setDrawer(false); closeFilters(); } });
 
-  /* ---------------- Filter panel (bottom sheet on phones) ---------------- */
   var filterPanel = $('#filterPanel');
   function closeFilters() {
     if (!filterPanel || !filterPanel.classList.contains('mobile-open')) return;
@@ -76,7 +71,6 @@
   });
   $all('[data-close-filters]').forEach(function (b) { b.addEventListener('click', closeFilters); });
 
-  // On desktop, changing a filter applies it straight away. On phones the "Show results" button applies.
   $all('form[data-autosubmit]').forEach(function (form) {
     form.addEventListener('change', function (e) {
       if (e.target && e.target.tagName === 'SELECT' && (desktopMq.matches || form.hasAttribute('data-autosubmit-always'))) {
@@ -85,7 +79,6 @@
     });
   });
 
-  /* ---------------- Grid / list view ---------------- */
   var grid = $('#resourcesContainer');
   var viewBtns = $all('[data-view-mode]');
   function applyView(mode) {
@@ -104,7 +97,6 @@
     });
   }
 
-  /* ---------------- Search suggestions ---------------- */
   $all('[data-search-suggest]').forEach(function (input) {
     var wrap = input.closest('.search-box-wrap');
     var box = wrap ? wrap.querySelector('.search-suggestions') : null;
@@ -119,7 +111,6 @@
       active = i;
     }
 
-    // ARIA combobox pattern so screen readers announce the suggestion list.
     if (!box.id) box.id = 'suggest-' + Math.random().toString(36).slice(2, 8);
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
@@ -177,7 +168,6 @@
     document.addEventListener('click', function (ev) { if (!wrap.contains(ev.target)) close(); });
   });
 
-  /* ---------------- Board → level dependent selects ---------------- */
   $all('[data-board-target]').forEach(function (boardEl) {
     boardEl.addEventListener('change', function () {
       var levelEl = document.getElementById(boardEl.getAttribute('data-board-target'));
@@ -204,7 +194,6 @@
     });
   });
 
-  /* ---------------- Share ---------------- */
   $all('[data-share-btn]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var url = btn.getAttribute('data-share-url') || location.href;
@@ -223,16 +212,12 @@
     });
   });
 
-  /* ---------------- Confirm destructive actions ---------------- */
   $all('[data-confirm]').forEach(function (el) {
     el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', function (e) {
       if (!window.confirm(el.getAttribute('data-confirm') || 'Are you sure?')) e.preventDefault();
     });
   });
 
-  /* ==========================================================================
-     PDF helpers (PDF.js is loaded only on pages that need it)
-     ========================================================================== */
   var pdfjsPromise = null;
   function loadPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -257,9 +242,7 @@
   var sharedWorker = null;
   function openPdf(url) {
     return loadPdfJs().then(function (lib) {
-      // One worker for every document on the page, so the worker script loads once.
       if (!sharedWorker) sharedWorker = new lib.PDFWorker();
-      // Range requests + no auto-fetch: only the bytes needed for the pages we draw are downloaded.
       return lib.getDocument({
         url: url,
         disableAutoFetch: true,
@@ -293,7 +276,6 @@
       .catch(function (err) { if (docRef) docRef.destroy(); throw err; });
   }
 
-  // Simple queue so a page of cards never opens more than two PDFs at once.
   function makeQueue(limit) {
     var running = 0, jobs = [];
     function next() {
@@ -307,7 +289,6 @@
 
   window.LibraryPdf = { load: loadPdfJs, open: openPdf, renderPage: renderPageToCanvas, renderFirstPage: renderFirstPage, queue: makeQueue };
 
-  /* ---------------- Card covers: render page 1 for PDFs that have no stored cover yet ---------------- */
   var pendingCovers = $all('.cover[data-pdf]');
   if (pendingCovers.length && !saveData && 'IntersectionObserver' in window) {
     var enqueue = makeQueue(2);
@@ -332,7 +313,6 @@
     pendingCovers.forEach(function (c) { io.observe(c); });
   }
 
-  /* ---------------- Document viewer (resource page) ---------------- */
   var viewer = $('[data-pdf-viewer]');
   if (viewer) initViewer(viewer);
 
@@ -439,7 +419,6 @@
         var c = p.el.querySelector('canvas');
         if (c) c.remove();
       });
-      // Re-observe so visible pages render at the new size.
       if (observer) { pages.forEach(function (p) { observer.unobserve(p.el); observer.observe(p.el); }); }
       updateInfo();
     }
@@ -460,7 +439,6 @@
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () {
-        // Only re-render when the available width really changed (not on mobile URL-bar show/hide).
         if (doc && Math.abs(pagesEl.clientWidth - lastWidth) > 40) { lastWidth = pagesEl.clientWidth; setZoom(zoom); }
       }, 250);
     });
@@ -476,7 +454,6 @@
     }
   }
 
-  /* ---------------- Admin: generate covers from page 1 ---------------- */
   var coverJobs = $all('[data-cover-job]');
   if (coverJobs.length) {
     var csrfMeta = $('meta[name="csrf-token"]');

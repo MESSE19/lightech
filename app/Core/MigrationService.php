@@ -7,9 +7,6 @@ use Database\Seeder;
 use PDO;
 use RuntimeException;
 
-/**
- * Handles database schema installation, migrations, and seeding.
- */
 final class MigrationService
 {
     public static function migrate(PDO $pdo, string $driver): void
@@ -47,12 +44,6 @@ final class MigrationService
         self::runPending($pdo, $driver);
     }
 
-    /**
-     * Applies incremental migrations (database/migrations/NNN_name.php) that have not run yet.
-     * Each file returns a callable(PDO $pdo, string $driver): void and must be safe to re-run.
-     *
-     * @return string[] names of the migrations applied
-     */
     public static function runPending(PDO $pdo, string $driver): array
     {
         $pdo->exec($driver === 'sqlite'

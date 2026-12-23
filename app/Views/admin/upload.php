@@ -4,7 +4,7 @@
       <?= $mode === 'bulk' ? 'Bulk upload' : 'Upload a document' ?>
     </h1>
     <p style="margin:2px 0 0;color:var(--text-muted);font-size:0.9rem;">
-      Accepted: <?= strtoupper(e($allowedExtensions)) ?>. Up to <?= (int)$maxUploadMb ?> MB per file. Codes, years and paper numbers are read from the filename for you to check.
+      Accepted: <?= strtoupper(e($allowedExtensions)) ?>. Up to <?= (int)$maxUploadMb ?> MB per file; PDFs over <?= (int)$compressAboveMb ?> MB are compressed automatically. Codes, years and paper numbers are read from the filename for you to check.
     </p>
   </div>
   <div style="display:flex;gap:8px;">
@@ -14,11 +14,10 @@
 </div>
 
 <div class="card">
-  <form id="resourceUploadForm" action="<?= e(url('/admin/upload')) ?>" method="post" enctype="multipart/form-data">
+  <form id="resourceUploadForm" action="<?= e(url('/admin/upload')) ?>" method="post" enctype="multipart/form-data" data-chunked-upload="<?= e(url('/admin/upload/chunk')) ?>" data-compress-above="<?= (int)$compressAboveMb * 1048576 ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="upload_mode" value="<?= e($mode) ?>">
 
-    <!-- Drag & Drop Zone -->
     <div id="dropZone" style="border:2px dashed var(--primary-light);border-radius:12px;background:var(--tint);padding:26px;text-align:center;margin-bottom:18px;cursor:pointer;">
       <div style="color:var(--primary);margin-bottom:6px;"><?= icon('upload-cloud', 32) ?></div>
       <div style="font-weight:700;color:var(--primary-dark);">
@@ -27,6 +26,7 @@
       <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">Supports PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, PNG, JPG, MP3, MP4</div>
       <input
         id="fileInput"
+        data-chunk
         type="file"
         name="resource_files[]"
         <?= $mode === 'bulk' ? 'multiple' : '' ?>
@@ -35,7 +35,6 @@
       >
     </div>
 
-    <!-- Auto-detected file review list -->
     <div id="filePreviewQueue" style="display:none;margin-bottom:18px;">
       <h3 style="margin:0 0 8px;font-size:0.98rem;color:var(--primary-dark);">Review Detected File Metadata</h3>
       <div id="fileQueueItems" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -204,17 +203,6 @@
       </label>
     </div>
 
-    <!-- Upload Progress Bar -->
-    <div id="uploadProgressWrap" style="display:none;margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:4px;">
-        <span>Uploading files...</span>
-        <span id="uploadProgressPct">0%</span>
-      </div>
-      <div style="height:10px;background:var(--tint-strong);border-radius:999px;overflow:hidden;">
-        <div id="uploadProgressBar" style="height:100%;width:0%;background:var(--primary);transition:width 0.15s ease;"></div>
-      </div>
-    </div>
-
     <button type="submit" class="btn btn-primary"><?= icon('upload-cloud', 18) ?> Upload &amp; Save Resource(s)</button>
   </form>
 </div>
@@ -300,39 +288,5 @@
     });
   }
 
-  if (form && window.XMLHttpRequest) {
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var wrap = document.getElementById('uploadProgressWrap');
-      var bar = document.getElementById('uploadProgressBar');
-      var pct = document.getElementById('uploadProgressPct');
-      wrap.style.display = 'block';
-
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', form.action, true);
-      xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-      xhr.upload.onprogress = function (ev) {
-        if (ev.lengthComputable) {
-          var p = Math.round((ev.loaded / ev.total) * 100);
-          bar.style.width = p + '%';
-          pct.textContent = p + '%';
-        }
-      };
-      xhr.onload = function () {
-        try {
-          var res = JSON.parse(xhr.responseText);
-          if (res.ok && res.redirect) {
-            window.location.href = res.redirect;
-            return;
-          }
-          alert(res.error || 'Upload completed with errors.');
-        } catch (_) {
-          window.location.href = '<?= e(url('/admin/resources')) ?>';
-        }
-      };
-      xhr.onerror = function () { alert('Network error while uploading.'); };
-      xhr.send(new FormData(form));
-    });
-  }
 })();
 </script>

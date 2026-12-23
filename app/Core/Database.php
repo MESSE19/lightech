@@ -7,10 +7,6 @@ use PDO;
 use PDOException;
 use RuntimeException;
 
-/**
- * PDO Database connection manager supporting MySQL/MariaDB (production)
- * and SQLite (automated tests / local zero-daemon development).
- */
 final class Database
 {
     private static ?PDO $pdo = null;
@@ -93,10 +89,6 @@ final class Database
         self::$pdo = null;
     }
 
-    /**
-     * Execute a prepared statement binding integers explicitly as PDO::PARAM_INT
-     * (required for LIMIT/OFFSET when PDO::ATTR_EMULATE_PREPARES is false in MySQL).
-     */
     public static function execute(\PDOStatement $stmt, array $params = []): \PDOStatement
     {
         foreach (array_values($params) as $idx => $value) {
@@ -115,9 +107,6 @@ final class Database
         return $stmt;
     }
 
-    /**
-     * Test whether core tables exist in the connected database.
-     */
     public static function isSchemaReady(): bool
     {
         if (self::$pdo === null) {

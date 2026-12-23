@@ -1,15 +1,11 @@
-# LightYearTech Library — production image (PHP 8.3 + Apache)
 FROM php:8.3-apache-bookworm
 
-# Extensions: pdo_mysql for MySQL deployments, gd for image handling. pdo_sqlite, mbstring,
-# fileinfo, openssl and json ship with the official image.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+ && apt-get install -y --no-install-recommends ghostscript libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
- && docker-php-ext-install -j"$(nproc)" pdo_mysql gd opcache \
+ && docker-php-ext-install -j"$(nproc)" pdo_mysql gd opcache zip \
  && rm -rf /var/lib/apt/lists/*
 
-# Serve only /public. Everything else (app, config, storage, .env) is outside the web root.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN a2enmod rewrite headers expires \
  && sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \

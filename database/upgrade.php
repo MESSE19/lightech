@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Applies pending incremental migrations. Runs on every container start (docker/entrypoint.sh).
- * Does nothing if the site has not been installed yet. Never stops the web server from starting.
- */
-
 use App\Core\Bootstrap;
 use App\Core\Database;
 use App\Core\MigrationService;

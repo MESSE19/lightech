@@ -78,9 +78,6 @@ final class ResourceController
         Response::redirect(url('/resource/' . $slug));
     }
 
-    /**
-     * Inline PDF / image preview endpoint — NEVER increments download count.
-     */
     public function preview(Request $request, array $params): void
     {
         $uuid = (string)($params['uuid'] ?? '');
@@ -118,12 +115,6 @@ final class ResourceController
         self::streamFile($request, $driver, $relativePath, $mime, 'inline', $safeName, 'private, max-age=300');
     }
 
-    /**
-     * Stream a stored file with HTTP Range (206) support. Used by preview, admin source and download.
-     * PDF.js relies on Range requests to fetch only the pages it renders, which matters on slow mobile data.
-     *
-     * @param callable|null $onFullRequest Invoked once when the response starts at byte 0 (used for download counting).
-     */
     public static function streamFile(
         Request $request,
         \App\Services\StorageDriverInterface $driver,
@@ -183,9 +174,6 @@ final class ResourceController
         exit;
     }
 
-    /**
-     * Controlled file download endpoint with HTTP Range support and streaming.
-     */
     public function download(Request $request, array $params): void
     {
         $uuid = (string)($params['uuid'] ?? '');
@@ -219,7 +207,6 @@ final class ResourceController
         $mime = (string)$resource['mime_type'] ?: $storage->canonicalMime($ext);
         $downloadName = $this->readableDownloadFilename($resource);
 
-        // Only the request that starts at byte 0 is counted, so resumed chunks don't double-count.
         self::streamFile($request, $driver, $relativePath, $mime, 'attachment', $downloadName, 'private, no-transform',
             static function (int $fileSize) use ($resource, $request): void {
                 DownloadModel::record(

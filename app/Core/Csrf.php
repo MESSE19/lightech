@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * CSRF token generation, validation, and form input helper.
- */
 final class Csrf
 {
     private const SESSION_KEY = '_csrf_token';

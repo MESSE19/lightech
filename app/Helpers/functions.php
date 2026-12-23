@@ -31,10 +31,6 @@ function asset(string $path): string
     return $base . '/assets/' . ltrim($path, '/');
 }
 
-/**
- * Asset URL with a version stamp taken from the file's modification time, so every deploy
- * gets fresh URLs and browsers or the service worker never serve stale CSS/JS.
- */
 function asset_v(string $path): string
 {
     $file = BASE_PATH . '/public/assets/' . ltrim($path, '/');

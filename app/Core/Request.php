@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-/**
- * HTTP Request abstraction with subfolder/base-path detection for XAMPP/cPanel compatibility.
- */
 final class Request
 {
     private string $method;
@@ -39,7 +36,6 @@ final class Request
             $path = substr($path, strlen($this->basePath));
         }
 
-        // Handle direct /public/ prefix if rewritten from project root
         if (str_starts_with($path, '/public/')) {
             $path = substr($path, 7);
         } elseif ($path === '/public') {
@@ -53,8 +49,6 @@ final class Request
     private static function detectBasePath(array $server): string
     {
         $scriptName = str_replace('\\', '/', (string)($server['SCRIPT_NAME'] ?? ''));
-        // Only a front-controller script tells us the install folder. PHP's built-in server reports the
-        // requested path (e.g. /thumbnail/cover.jpg) as SCRIPT_NAME for URLs with a file extension.
         if (!in_array(basename($scriptName), ['index.php', 'router.php'], true)) {
             return '';
         }
@@ -149,7 +143,6 @@ final class Request
 
     public function ip(): string
     {
-        // Only trust direct REMOTE_ADDR by default to prevent IP spoofing in rate limiting
         return (string)($this->server['REMOTE_ADDR'] ?? '127.0.0.1');
     }
 

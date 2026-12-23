@@ -1,9 +1,3 @@
--- ============================================================================
--- LightYearTech Library — Production MySQL / MariaDB Database Schema
--- Version: 1.0.0
--- Engine: InnoDB | Charset: utf8mb4
--- ============================================================================
-
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 

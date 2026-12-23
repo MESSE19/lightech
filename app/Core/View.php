@@ -5,9 +5,6 @@ namespace App\Core;
 
 use RuntimeException;
 
-/**
- * Simple, fast PHP template renderer with layout support and auto-escaping helpers.
- */
 final class View
 {
     private static array $shared = [];
