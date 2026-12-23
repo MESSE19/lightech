@@ -70,13 +70,18 @@ jobs:
           sleep 2
           php tests/ci/moodle_smoke.php "$RUNNER_TEMP/moodle" http://127.0.0.1:8080
       - name: Plugin tests in Moodle
+        if: ${{ !cancelled() }}
         run: |
           cd "$RUNNER_TEMP/moodle"
           composer install -q --no-interaction --prefer-dist
-          php admin/tool/phpunit/cli/init.php > init.log 2>&1 || { tail -40 init.log; exit 1; }
-          vendor/bin/phpunit --testsuite local_lightyears_testsuite
+          php admin/tool/phpunit/cli/init.php > init.log 2>&1 || { echo "::error title=PHPUnit setup::$(tail -15 init.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+          vendor/bin/phpunit --testsuite local_lightyears_testsuite > unit.log 2>&1 || { cat unit.log; echo "::error title=PHPUnit::$(tail -45 unit.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+          cat unit.log
       - name: Upgrade from the live plugin version
+        if: ${{ !cancelled() }}
         run: |
+          exec > >(tee upgrade.log) 2>&1
+          trap 'c=$?; [ $c = 0 ] || echo "::error title=Plugin upgrade::$(tail -15 '"$PWD"'/upgrade.log | sed "s/%/%25/g" | awk "{printf \"%s%%0A\", \$0}")"' EXIT
           cd "$RUNNER_TEMP/moodle"
           php -r 'define("CLI_SCRIPT", true); require "config.php"; require_once $CFG->libdir . "/ddllib.php"; $m = $DB->get_manager();
             foreach ($DB->get_tables(false) as $t) { if (str_starts_with($t, "local_lightyears_") && !in_array($t, ["local_lightyears_invite", "local_lightyears_fee", "local_lightyears_result"])) { $m->drop_table(new xmldb_table($t)); } }

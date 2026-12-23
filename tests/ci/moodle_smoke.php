@@ -13,7 +13,8 @@ set_config('debug', 32767);
 set_config('debugdisplay', 1);
 \core\session\manager::set_user(get_admin());
 $pass = $fail = 0;
-function ok(bool $c, string $m): void { global $pass, $fail; $c ? $pass++ : $fail++; echo ($c ? '  [PASS] ' : '  [FAIL] ') . $m . "\n"; }
+$failed = [];
+function ok(bool $c, string $m): void { global $pass, $fail, $failed; $c ? $pass++ : $fail++; if (!$c) { $failed[] = $m; } echo ($c ? '  [PASS] ' : '  [FAIL] ') . $m . "\n"; }
 
 final class person {
     private CurlHandle $c;
@@ -36,6 +37,10 @@ final class person {
         $bad = preg_match('/(Coding error|Exception - |Debug info:|<b>(?:Warning|Notice|Deprecated|Fatal error)<\/b>|Stack trace:)[^<]{0,200}/', $html, $m);
         ok($code === 200 && !$bad && str_contains($html, $expect), "$path shows \"$expect\"" . ($bad ? " [$m[0]]" : " [$code]"));
         return $html;
+    }
+    public function refused(string $path): void {
+        [$code, $html] = $this->send('/local/lightyears/' . $path);
+        ok($code >= 400 && str_contains($html, 'permission'), "$path is refused [$code]");
     }
     public function act(string $path, string $action, array $data = [], string $expect = 'Saved.'): string {
         preg_match('/"sesskey":"([^"]+)"/', $this->send('/local/lightyears/' . $path)[1], $m);
@@ -72,7 +77,7 @@ $author->page("competencies.php?$c&id=$v&edit=1", 'Save draft');
 $author->act("competencies.php?$c&id=$v", 'propose');
 $boss->page("competencies.php?id=$v", 'Review this standard');
 $boss->act("competencies.php?id=$v", 'review', ['approve' => 1, 'comment' => 'Checked']);
-$learner->page("competencies.php?$c", 'permission');
+$learner->refused("competencies.php?$c");
 
 echo "\nAssessment\n";
 $author->page("assess.php?$c", 'Start an assessment');
@@ -113,7 +118,7 @@ echo "\nReports\n";
 $boss->page('competencyreport.php', 'Current results by competency');
 ok(str_contains($boss->send('/local/lightyears/competencyreport.php?download=csv')[1], 'ENG-1'), 'CSV report downloads');
 $boss->page('competencyreport.php?view=audit', 'The trail is intact');
-$learner->page('competencyreport.php', 'permission');
+$learner->refused('competencyreport.php');
 $boss->page('director.php', 'Competency report');
 $author->act('mycompetence.php', 'cpd', ['title' => 'Marking workshop', 'kind' => 'workshop', 'hours' => '2', 'reflection' => 'Shorter feedback', 'date' => date('Y-m-d')]);
 $learner->page('student.php', 'My competencies');
@@ -144,4 +149,8 @@ ok((float)$assign->get_user_grade($ids['learner'], false)->grade === 10.0, 'The 
 ok(!str_contains($learner->send("/local/lightyears/$k")[1], 'The Save'), 'A learner cannot open the marker');
 
 echo "\nMOODLE SMOKE: $pass passed, $fail failed.\n";
+if ($failed) {
+    // Shown on the run's summary page.
+    echo '::error title=Moodle screens::' . str_replace(['%', "\r", "\n"], ['%25', '', '%0A'], implode("\n", $failed)) . "\n";
+}
 exit($fail ? 1 : 0);
