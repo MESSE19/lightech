@@ -1,6 +1,6 @@
 # Completion report
 
-Written 23 December 2026 for branch `add-lms-platform`. **Live: the Moodle plugin at commit eab2dc2 (23 December 2026). Not live yet: the library changes and the link that sends every published Studio course to Moodle.** "Complete" means built and covered by an automated test.
+Written 23 December 2026 for branch `add-lms-platform`. **Live since 23 December 2026: the Moodle plugin (commit eb93c08) and Course Studio (commit 88376bf). Not live yet: the library changes.** "Complete" means built and covered by an automated test.
 "Partial" says what is missing.
 
 ## Platform and competency
@@ -9,7 +9,7 @@ Written 23 December 2026 for branch `add-lms-platform`. **Live: the Moodle plugi
 |---|---|---|
 | Gap analysis, architecture and data plan | Complete | `docs/ARCHITECTURE_AND_PLAN.md` |
 | One central system | Partial | Learning, assessment and results are in Moodle; Studio sends courses to Moodle; the library supplies documents. The library keeps its own staff accounts, and a few interactive activities still open in Studio because Moodle cannot display them. |
-| Studio content goes into Moodle | Partial | A published course now always reaches Moodle: into the course it was started from, or into a new hidden course that the teacher checks and shows. Before this change, courses not started from a Moodle course stayed in Studio, and none had reached the live Moodle. Built and tested, not yet live. Drafts are not sent. |
+| Studio content goes into Moodle | Complete | A published course now always reaches Moodle: into the course it was started from, or into a new hidden course that the teacher checks and shows. Before this change, courses not started from a Moodle course stayed in Studio, and none had reached the live Moodle. Live, and checked with one real course. Drafts are not sent. |
 | Data model and migrations | Complete | 19 new tables. Upgrade from the live version is tested in CI. |
 | Standards: write, propose, validate, version, reviewer, approval date | Complete | The author cannot approve their own standard. |
 | Micro-competencies, departments, schools | Partial | Stored and selectable. No screen to rename or retire a department. |
