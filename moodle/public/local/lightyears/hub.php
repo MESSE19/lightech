@@ -79,10 +79,10 @@ try {
 } catch (Throwable $e) {
     debugging('Course Studio sync: ' . $e->getMessage(), DEBUG_DEVELOPER);
 }
-$actions = [['Find a library resource', ly_portal_url('library'), true], ['Browse schools', new moodle_url('/local/lightyears/'), false]];
+$actions = [['My development', new moodle_url('/local/lightyears/mycompetence.php'), false], ['Find a library resource', ly_portal_url('library'), true], ['Browse schools', new moodle_url('/local/lightyears/'), false]];
 if (ly_studio_ready() && $teaching) {
     array_unshift($actions, ['Course Studio', new moodle_url('/local/lightyears/studio.php'), true]);
-    $actions[1][2] = false;
+    $actions[2][2] = false;
 }
 echo ly_ui_banner('Teacher workspace', 'Your classes', 'Post work, mark submissions and record term marks from one place.', $actions);
 
@@ -128,6 +128,8 @@ if ($teaching) {
                 ['class' => 'ly-btn ly-btn-outline ly-btn-sm', 'aria-label' => 'Post work in ' . $plain]);
         }
         $more = [
+            'Competency assessment' => new moodle_url('/local/lightyears/assess.php', ['courseid' => $id]),
+            'Competency standards' => new moodle_url('/local/lightyears/competencies.php', ['courseid' => $id]),
             'Students' => new moodle_url('/user/index.php', ['id' => $id]),
             'Gradebook' => new moodle_url('/grade/report/grader/index.php', ['id' => $id]),
             'Writing pathways' => new moodle_url('/local/lightyears/pathway.php', ['courseid' => $id]),
@@ -144,6 +146,7 @@ if ($teaching) {
         }
         if ($t['cangrade']) {
             $more['Composition marking guides'] = new moodle_url('/local/lightyears/instruments.php', ['courseid' => $id]);
+            $more['Mark handwritten work with AI'] = new moodle_url('/local/lightyears/marker.php', ['courseid' => $id]);
             $more['Read papers and mark'] = new moodle_url('/local/lightyears/paperocr.php', ['courseid' => $id]);
         }
         if (has_capability('moodle/grade:edit', $ctx) && preg_match('/-form-[1-6]-class-[a-z0-9]+$/D',

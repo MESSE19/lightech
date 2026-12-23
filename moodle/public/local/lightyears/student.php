@@ -90,7 +90,7 @@ $classes = $DB->get_fieldset_sql('SELECT cat.id FROM {course_categories} cat JOI
 echo $OUTPUT->header();
 echo ly_ui_banner('Student portal', 'Hello, ' . $USER->firstname,
     'Your subjects, what is due next and your released results.',
-    [['Open the library', ly_portal_url('library'), true], ['Calendar', new moodle_url('/calendar/view.php', ['view' => 'upcoming']), false]]);
+    [['My competencies', new moodle_url('/local/lightyears/mycompetence.php'), true], ['Open the library', ly_portal_url('library'), false], ['Calendar', new moodle_url('/calendar/view.php', ['view' => 'upcoming']), false]]);
 
 $overdue = count(array_filter($due, fn($d) => $d['due'] < $now));
 echo ly_ui_stats([

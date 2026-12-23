@@ -160,6 +160,12 @@ if ($subjects) {
 } else {
     echo ly_ui_empty('No active subjects yet', 'Subjects appear once the school enrols this learner in class courses.');
 }
+require_once(__DIR__ . '/complib.php');
+$competencies = \local_lightyears\competency::summary($childid); // This child was checked above.
+if ($competencies) {
+    echo ly_ui_table('What ' . $child->firstname . ' can do', ['Competency', 'Result', 'Teacher feedback'], array_map(fn($c) => [
+        s($c->name) . html_writer::div(s($c->standing), 'ly-note'), ly_c_state($c->state), $c->feedback === '' ? '–' : s($c->feedback)], $competencies));
+}
 require_once(__DIR__ . '/ailib.php');
 $facts = 'Learner first name: ' . $child->firstname . "\nSubjects (activities completed of tracked):\n";
 foreach ($subjects as $s) {

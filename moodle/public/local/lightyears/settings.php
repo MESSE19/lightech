@@ -18,6 +18,10 @@ if ($hassiteconfig) {
     $ADMIN->add('localplugins', $portalsettings);
     $ADMIN->add('localplugins',new admin_externalpage('lightyearsgemini','Zimsoft Gemini connection',
         new moodle_url('/local/lightyears/gemini.php')));
+    $ADMIN->add('localplugins', new admin_externalpage('lightyearscompetencies', 'Competency standards and departments',
+        new moodle_url('/local/lightyears/competencies.php')));
+    $ADMIN->add('localplugins', new admin_externalpage('lightyearsaudit', 'Competency audit trail',
+        new moodle_url('/local/lightyears/competencyreport.php', ['view' => 'audit'])));
     $ADMIN->add('localplugins',new admin_externalpage('lightyearsresearch','Developmental marking research',
         new moodle_url('/local/lightyears/marking.php',['view'=>'research'])));
 }

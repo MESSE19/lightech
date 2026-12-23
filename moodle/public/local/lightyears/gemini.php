@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && optional_param('action','',PARAM_ALPH
     ly_post();
     set_config('aitutor', optional_param('aitutor',0,PARAM_BOOL),'local_lightyears');
     set_config('aifamily', optional_param('aifamily',0,PARAM_BOOL),'local_lightyears');
+    set_config('aimarker', optional_param('aimarker',0,PARAM_BOOL),'local_lightyears');
     set_config('aidailylimit', max(1,min(500,optional_param('aidailylimit',30,PARAM_INT))),'local_lightyears');
     redirect($url,'AI features saved.');
 } else if ($_SERVER['REQUEST_METHOD']==='POST') {
@@ -63,5 +64,6 @@ $check=fn($n,$l)=>'<label class="d-block"><input type="checkbox" name="'.$n.'" v
 echo '<h3 class="h5 mt-4">Who can use AI</h3><p>Teachers and directors can use AI once it is connected.</p>';
 echo ly_form($url,'features','Save features',
     $check('aitutor','Study helper for learners').$check('aifamily','Progress summaries for families').
+    $check('aimarker','Handwritten work marker for teachers. This sends photos of learners’ work to the AI service, so use a paid key that does not train on your data').
     '<label class="d-block">Requests per person per day<input class="form-control" type="number" min="1" max="500" name="aidailylimit" value="'.(int)(get_config('local_lightyears','aidailylimit') ?: 30).'"></label>');
 echo $OUTPUT->footer();

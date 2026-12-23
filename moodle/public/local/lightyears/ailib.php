@@ -26,9 +26,9 @@ function ly_ai_ready(): bool {
 
 /**
  * Send one request. Returns [httpstatus, text].
- * Text only: no tools, no files, bounded output.
+ * No tools, bounded output. Files are [mimetype, bytes] pairs, sent only by the handwriting marker.
  */
-function ly_ai_send(array $conn, string $key, string $system, string $prompt, int $limit, bool $json = false): array {
+function ly_ai_send(array $conn, string $key, string $system, string $prompt, int $limit, bool $json = false, array $files = []): array {
     global $CFG;
     require_once($CFG->libdir . '/filelib.php');
     $model = (string)($conn['model'] ?? '');
@@ -36,14 +36,18 @@ function ly_ai_send(array $conn, string $key, string $system, string $prompt, in
         throw new moodle_exception('portalmessage', 'local_lightyears', '', 'The AI model ID is not valid.');
     }
     $client = new curl();
-    $opts = ['CURLOPT_TIMEOUT' => 45, 'CURLOPT_FOLLOWLOCATION' => false];
+    $opts = ['CURLOPT_TIMEOUT' => $files ? 110 : 45, 'CURLOPT_FOLLOWLOCATION' => false];
     if ($conn['provider'] === 'gemini') {
         $client->setHeader(['Content-Type: application/json', 'x-goog-api-key: ' . $key]);
         $config = ['maxOutputTokens' => $limit];
         if ($json) {
             $config['responseMimeType'] = 'application/json';
         }
-        $payload = ['contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]], 'generationConfig' => $config];
+        $parts = [['text' => $prompt]];
+        foreach ($files as [$mime, $bytes]) {
+            $parts[] = ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode($bytes)]];
+        }
+        $payload = ['contents' => [['role' => 'user', 'parts' => $parts]], 'generationConfig' => $config];
         if ($system !== '') {
             $payload['systemInstruction'] = ['parts' => [['text' => $system]]];
         }
@@ -66,7 +70,17 @@ function ly_ai_send(array $conn, string $key, string $system, string $prompt, in
         if ($system !== '') {
             $messages[] = ['role' => 'system', 'content' => $system];
         }
-        $messages[] = ['role' => 'user', 'content' => $prompt];
+        $content = $prompt;
+        if ($files) {
+            $content = [['type' => 'text', 'text' => $prompt]];
+            foreach ($files as [$mime, $bytes]) {
+                if (!str_starts_with($mime, 'image/')) {
+                    throw new moodle_exception('portalmessage', 'local_lightyears', '', 'This AI service reads photos only. Upload a JPG or PNG, or connect Gemini to read PDFs.');
+                }
+                $content[] = ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . base64_encode($bytes)]];
+            }
+        }
+        $messages[] = ['role' => 'user', 'content' => $content];
         $payload = ['model' => $model, 'messages' => $messages, 'max_tokens' => $limit];
         if ($json) {
             $payload['response_format'] = ['type' => 'json_object'];
@@ -92,7 +106,7 @@ function ly_ai_usage(): array {
 /**
  * Ask the configured AI on behalf of the signed-in user. Throws a friendly moodle_exception on any failure.
  */
-function ly_ai_ask(string $system, string $prompt, int $limit = 900): string {
+function ly_ai_ask(string $system, string $prompt, int $limit = 900, bool $json = false, array $files = []): string {
     $conn = ly_ai_connection();
     if (empty($conn['secret'])) {
         throw new moodle_exception('portalmessage', 'local_lightyears', '', 'AI is not connected yet. Ask the site administrator.');
@@ -105,7 +119,7 @@ function ly_ai_ask(string $system, string $prompt, int $limit = 900): string {
     $system = trim($system . "\nYou work inside LightYears, a school learning platform in Zimbabwe. " .
         'Write in clear, plain English for the audience described. Do not invent facts or numbers that are not given. ' .
         'Use short paragraphs or simple bullet points with "-". Do not use Markdown headings, tables or bold.');
-    [$status, $text] = ly_ai_send($conn, \core\encryption::decrypt($conn['secret']), $system, $prompt, $limit);
+    [$status, $text] = ly_ai_send($conn, \core\encryption::decrypt($conn['secret']), $system, $prompt, $limit, $json, $files);
     if ($status === 429) {
         throw new moodle_exception('portalmessage', 'local_lightyears', '', 'The AI service is busy or the free limit is reached. Try again in a minute.');
     }
@@ -125,6 +139,8 @@ function ly_ai_allowed(string $feature): bool {
             return (bool)get_config('local_lightyears', 'aitutor');
         case 'family':
             return (bool)get_config('local_lightyears', 'aifamily');
+        case 'marker':
+            return (bool)get_config('local_lightyears', 'aimarker');
         default:
             return true; // Staff features check their own capabilities on the page.
     }

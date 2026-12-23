@@ -26,3 +26,22 @@ function local_lightyears_extend_navigation(global_navigation $navigation): void
         $navigation->add(get_string('schools', 'local_lightyears'), new moodle_url('/local/lightyears/'));
     }
 }
+
+/** Serve evidence files only to people who may see that assessment. */
+function local_lightyears_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    global $DB;
+    require_login();
+    if ($context->contextlevel !== CONTEXT_SYSTEM || $filearea !== 'evidence' || count($args) !== 2) {
+        return false;
+    }
+    $evidence = $DB->get_record('local_lightyears_evidence', ['id' => (int)$args[0]], 'id, occasionid');
+    $occasion = $evidence ? $DB->get_record('local_lightyears_occasion', ['id' => $evidence->occasionid]) : null;
+    if (!$occasion || !\local_lightyears\competency::can_view($occasion)) {
+        return false;
+    }
+    $file = get_file_storage()->get_file($context->id, 'local_lightyears', 'evidence', (int)$args[0], '/', $args[1]);
+    if (!$file || $file->is_directory()) {
+        return false;
+    }
+    send_stored_file($file, 0, 0, true, ['cacheability' => 'private'] + $options); // Always a download, never shown inline.
+}

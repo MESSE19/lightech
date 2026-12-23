@@ -28,7 +28,8 @@ $schools = $DB->get_records_list('course_categories', 'idnumber', $scope, 'name'
 
 if (!$periods) {
     echo $OUTPUT->header();
-    echo ly_ui_banner('Director', 'Group results', 'Compare recorded term marks across schools.');
+    echo ly_ui_banner('Director', 'Group results', 'Compare recorded term marks across schools.',
+        [['Competency report', new moodle_url('/local/lightyears/competencyreport.php'), true]]);
     echo ly_ui_empty('No results yet', 'No class has recorded a term mark. Results appear here once teachers use Enter term marks.');
     echo $OUTPUT->footer();
     exit;
@@ -100,7 +101,7 @@ if ($download === 'csv') {
 echo $OUTPUT->header();
 echo ly_ui_banner('Director', 'Group results · ' . $period,
     'Recorded subject marks across all schools. Each figure shows how many marks it is based on.',
-    [['Download CSV', new moodle_url($url, ['period' => $period, 'download' => 'csv']), true]]);
+    [['Competency report', new moodle_url('/local/lightyears/competencyreport.php'), false], ['Download CSV', new moodle_url($url, ['period' => $period, 'download' => 'csv']), true]]);
 
 echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'ly-filter']),
     html_writer::label('Reporting period' . html_writer::select(array_combine($periods, $periods), 'period', $period, false,
